@@ -71,7 +71,7 @@
       const b = N.matVec(A, x); const k = ri(r, 0, 2);
       const sys = A.map((row, i) => row.map((v, j) => `${v}x_${j + 1}`).join('+').replace(/\+-/g, '-') + '=' + b[i]).join('\\\\');
       return { label: 'Gaussian elimination', q: `\\text{Solve by Gaussian elimination and give }x_${k + 1}:\\ \\begin{cases}${sys}\\end{cases}`, answer: x[k], tol: 1e-6,
-        steps: [...N.gaussSteps(A, b, { pivot: true }).slice(1, -3).map((s) => '\\text{' + s.desc.replace(/←/g, '\\leftarrow ').replace(/↔/g, '\\leftrightarrow ').replace(/−/g, '-').replace(/[^\x20-\x7e\\]/g, '') + '}'), `\\mathbf{x}=(${x.join(',\\ ')})`],
+        steps: [...N.gaussSteps(A, b, { pivot: true }).slice(1, -3).map((s) => s.desc.replace(/−/g, '-').split(/(←|↔)/).map((t) => (t === '←' ? '\\leftarrow ' : t === '↔' ? '\\leftrightarrow ' : '\\text{' + t.replace(/[^\x20-\x7e]/g, '') + '}')).join('')), `\\mathbf{x}=(${x.join(',\\ ')})`],
         excel: (S, r0) => { A.forEach((row, i) => { row.forEach((v, j) => S.at(1 + j, r0 + i, v, { cls: 'input' })); S.at(5, r0 + i, b[i], { cls: 'input' }); S.at(6, r0 + i, `=INDEX(MMULT(MINVERSE(B${r0 + 1}:D${r0 + 3}),F${r0 + 1}:F${r0 + 3}),${i + 1},1)`, { cls: 'out' }); }); return r0 + 4; },
         py: `import numpy as np\nprint(np.linalg.solve(np.array(${JSON.stringify(A)}, float), np.array(${JSON.stringify(b)}, float)))` };
     } },
@@ -82,118 +82,218 @@
         excel: (S, r0) => { A.forEach((row, i) => row.forEach((v, j) => S.at(1 + j, r0 + i, v, { cls: 'input' }))); S.at(0, r0 + 2, 'cond∞', { cls: 'label' }); S.at(1, r0 + 2, `=MAX(SUM(ABS(B${r0 + 1}:C${r0 + 1})),SUM(ABS(B${r0 + 2}:C${r0 + 2})))*MAX(ABS(INDEX(MINVERSE(B${r0 + 1}:C${r0 + 2}),1,1))+ABS(INDEX(MINVERSE(B${r0 + 1}:C${r0 + 2}),1,2)),ABS(INDEX(MINVERSE(B${r0 + 1}:C${r0 + 2}),2,1))+ABS(INDEX(MINVERSE(B${r0 + 1}:C${r0 + 2}),2,2)))`, { cls: 'out' }); return r0 + 3; },
         py: `import numpy as np\nprint(np.linalg.cond(np.array(${JSON.stringify(A)}, float), np.inf))` };
     } },
+    { id: 'fixedpt', topic: 'Open methods', make(r) {
+      const c = ri(r, 1, 6); const g = (x) => Math.sqrt(x + c); const xs = [1]; for (let i = 0; i < 3; i++) xs.push(g(xs[i]));
+      return { label: 'fixed-point x₃', q: `\\text{Fixed-point iteration }x_{i+1}=\\sqrt{x_i+${c}}\\text{ from }x_0=1.\\\\ \\text{Find }x_3.`, answer: xs[3], tol: 1e-6,
+        steps: [1, 2, 3].map((i) => `x_${i}=\\sqrt{${fmt(xs[i - 1], 6)}+${c}}=${fmt(xs[i], 6)}`),
+        excel: (S, r0) => { S.hdr(r0, 0, ['i', 'xᵢ']); for (let i = 0; i < 4; i++) S.row(r0 + 1 + i, 0, [i, i ? `=SQRT(B${r0 + 1 + i}+${c})` : 1]); return r0 + 5; },
+        py: `import math\nx = 1\nfor i in range(3):\n    x = math.sqrt(x + ${c})\n    print(i + 1, x)` };
+    } },
+    { id: 'cramer', topic: 'Linear systems', make(r) {
+      const x = [ri(r, -3, 5), ri(r, -3, 5)]; let A; do { A = [[ri(r, 1, 6), ri(r, -3, 4)], [ri(r, -3, 4), ri(r, 1, 6)]]; } while (Math.abs(N.det(A)) < 1);
+      const b = N.matVec(A, x); const k = ri(r, 0, 1); const D = N.det(A); const Ak = A.map((row, i) => row.map((v, j) => (j === k ? b[i] : v))); const Dk = N.det(Ak);
+      return { label: "Cramer's rule", q: `\\text{Use Cramer's rule to find }x_${k + 1}:\\ \\begin{cases}${A.map((row, i) => `${row[0]}x_1${row[1] < 0 ? '-' : '+'}${Math.abs(row[1])}x_2=${b[i]}`).join('\\\\')}\\end{cases}`, answer: x[k], tol: 1e-9,
+        steps: [`D=\\begin{vmatrix}${A[0].join('&')}\\\\${A[1].join('&')}\\end{vmatrix}=${Math.round(D)}`, `D_${k + 1}=\\begin{vmatrix}${Ak[0].join('&')}\\\\${Ak[1].join('&')}\\end{vmatrix}=${Math.round(Dk)}`, `x_${k + 1}=\\frac{D_${k + 1}}{D}=\\frac{${Math.round(Dk)}}{${Math.round(D)}}=${x[k]}`],
+        excel: (S, r0) => { A.forEach((row, i) => { row.forEach((v, j) => S.at(1 + j, r0 + i, v, { cls: 'input' })); S.at(3, r0 + i, b[i], { cls: 'input' }); Ak[i].forEach((v, j) => S.at(5 + j, r0 + i, v)); }); S.at(0, r0 + 2, 'x' + (k + 1), { cls: 'label' }); S.at(1, r0 + 2, `=MDETERM(F${r0 + 1}:G${r0 + 2})/MDETERM(B${r0 + 1}:C${r0 + 2})`, { cls: 'out' }); return r0 + 3; },
+        py: `import numpy as np\nA = np.array(${JSON.stringify(A)}, float); Ak = np.array(${JSON.stringify(Ak)}, float)\nprint(np.linalg.det(Ak)/np.linalg.det(A))` };
+    } },
+    { id: 'lu', topic: 'Linear systems', make(r) {
+      const l21 = ri(r, -2, 2), l31 = ri(r, -2, 2), l32 = ri(r, -2, 2); const U = [[ri(r, 1, 4), ri(r, -3, 3), ri(r, -3, 3)], [0, ri(r, 1, 4), ri(r, -3, 3)], [0, 0, ri(r, 1, 5)]];
+      const L = [[1, 0, 0], [l21, 1, 0], [l31, l32, 1]]; const A = N.matMul(L, U);
+      return { label: 'LU (Doolittle) u₃₃', q: `\\text{Doolittle LU of }A=\\begin{bmatrix}${A.map((q) => q.join('&')).join('\\\\')}\\end{bmatrix}.\\\\ \\text{Find }u_{33}.`, answer: U[2][2], tol: 1e-9,
+        steps: [`\\text{row 1 of }U=\\text{row 1 of }A:\\ (${U[0].join(',\\ ')});\\quad l_{21}=\\frac{${A[1][0]}}{${A[0][0]}}=${l21},\\ l_{31}=\\frac{${A[2][0]}}{${A[0][0]}}=${l31}`, `u_{22}=${A[1][1]}-(${l21})(${U[0][1]})=${U[1][1]},\\ u_{23}=${A[1][2]}-(${l21})(${U[0][2]})=${U[1][2]},\\ l_{32}=\\frac{${A[2][1]}-(${l31})(${U[0][1]})}{${U[1][1]}}=${l32}`, `u_{33}=${A[2][2]}-(${l31})(${U[0][2]})-(${l32})(${U[1][2]})=${U[2][2]}`, `L=\\begin{bmatrix}${L.map((q) => q.join('&')).join('\\\\')}\\end{bmatrix},\\ U=\\begin{bmatrix}${U.map((q) => q.join('&')).join('\\\\')}\\end{bmatrix}`],
+        excel: (S, r0) => { A.forEach((row, i) => row.forEach((v, j) => S.at(1 + j, r0 + i, v, { cls: 'input' }))); const a = (i, j) => `${'BCD'[j]}${r0 + 1 + i}`; S.at(0, r0 + 3, 'l21', { cls: 'label' }); S.at(1, r0 + 3, `=${a(1, 0)}/${a(0, 0)}`); S.at(0, r0 + 4, 'l31', { cls: 'label' }); S.at(1, r0 + 4, `=${a(2, 0)}/${a(0, 0)}`); S.at(0, r0 + 5, 'u22', { cls: 'label' }); S.at(1, r0 + 5, `=${a(1, 1)}-B${r0 + 4}*${a(0, 1)}`); S.at(0, r0 + 6, 'u23', { cls: 'label' }); S.at(1, r0 + 6, `=${a(1, 2)}-B${r0 + 4}*${a(0, 2)}`); S.at(0, r0 + 7, 'l32', { cls: 'label' }); S.at(1, r0 + 7, `=(${a(2, 1)}-B${r0 + 5}*${a(0, 1)})/B${r0 + 6}`); S.at(0, r0 + 8, 'u33', { cls: 'label' }); S.at(1, r0 + 8, `=${a(2, 2)}-B${r0 + 5}*${a(0, 2)}-B${r0 + 8}*B${r0 + 7}`, { cls: 'out' }); return r0 + 9; },
+        py: `import numpy as np\nfrom scipy.linalg import lu\nA = np.array(${JSON.stringify(A)}, float)\n# Doolittle without pivoting\nn = 3; L = np.eye(n); U = np.zeros((n, n))\nfor i in range(n):\n    for j in range(i, n): U[i, j] = A[i, j] - L[i, :i] @ U[:i, j]\n    for j in range(i + 1, n): L[j, i] = (A[j, i] - L[j, :i] @ U[:i, i]) / U[i, i]\nprint(U)` };
+    } },
   ];
 
-  // ======================= MIDTERM (W6–W8) =======================
+  // ======================= MIDTERM (W6–W8) — simple numbers, same methods as the lessons =======================
+  const XE = (e, ref) => '(' + NM.F.toExcel(e, { x: ref }) + ')'; const PY = (e) => NM.F.toPython(e); const TX = (e) => NM.F.toTex(e);
+  const vec = (v, d = 6) => '(' + v.map((q) => fmt(q, d)).join(',\\ ') + ')';
+  function iterGen(method) {
+    const NAME = method === 'gs' ? 'Gauss–Seidel' : 'Gauss–Jacobi';
+    return { id: method === 'gs' ? 'gs' : 'jacobi', topic: 'Iterative methods', make(r) {
+      const xt = [ri(r, 1, 3), ri(r, 1, 3), ri(r, 1, 3)];
+      const A = [0, 1, 2].map((i) => [0, 1, 2].map((j) => (i === j ? ri(r, 8, 10) : ri(r, -2, 2))));
+      const b = N.matVec(A, xt); const h = N.iterSolve(A, b, { method, maxIt: 2, tol: 0 }); const x = h[2].x; const k = ri(r, 0, 2);
+      const rule = (i) => `x_${i + 1}=\\frac{${b[i]}${[0, 1, 2].filter((j) => j !== i).map((j) => (A[i][j] ? `${A[i][j] > 0 ? '-' : '+'}${Math.abs(A[i][j]) === 1 ? '' : Math.abs(A[i][j])}x_${j + 1}` : '')).join('')}}{${A[i][i]}}`;
+      return { label: `${NAME}, 2 rounds`, q: `\\text{${NAME} from }(0,0,0)\\text{, 2 rounds. Give }x_${k + 1}\\text{ after round 2.}\\\\ A=\\begin{bmatrix}${A.map((q) => q.join('&')).join('\\\\')}\\end{bmatrix},\\ \\mathbf b=(${b.join(',')})`, answer: x[k], tol: 1e-6,
+        steps: [`${rule(0)},\\quad ${rule(1)},\\quad ${rule(2)}`, `\\text{round 1 (${method === 'gs' ? 'use each new value right away' : 'put in the old values'}): }\\mathbf x=${vec(h[1].x)}`, `\\text{round 2: }\\mathbf x=${vec(x)}`, `\\text{(the exact answer is }${vec(xt, 4)}\\text{ — more rounds get closer)}`],
+        excel: (S, r0) => { A.forEach((row, i) => { row.forEach((v, j) => S.at(1 + j, r0 + i, v, { cls: 'input' })); S.at(4, r0 + i, b[i], { cls: 'input' }); }); const a = (i, j) => `$${'BCD'[j]}$${r0 + 1 + i}`, bb = (i) => `$E$${r0 + 1 + i}`; S.hdr(r0 + 3, 0, ['round', 'x1', 'x2', 'x3']); for (let q = 0; q <= 2; q++) { const R = r0 + 5 + q; S.row(R - 1, 0, [q, ...[0, 1, 2].map((i) => (q === 0 ? 0 : `=(${bb(i)}${[0, 1, 2].filter((j) => j !== i).map((j) => `-${a(i, j)}*${'BCD'[j]}${method === 'gs' && j < i ? R : R - 1}`).join('')})/${a(i, i)}`))]); } return r0 + 8; },
+        py: `import numpy as np\nA = np.array(${JSON.stringify(A)}, float); b = np.array(${JSON.stringify(b)}, float); x = np.zeros(3)\nfor k in range(2):\n    old = x.copy()\n    for i in range(3):\n        src = x if ${method === 'gs' ? 'True' : 'False'} else old\n        x[i] = (b[i] - sum(A[i, j]*src[j] for j in range(3) if j != i)) / A[i, i]\n    print("round", k + 1, x)` };
+    } };
+  }
+  // a 2×2 matrix with whole-number eigenvalues λ1 > λ2 and positive entries
+  const eigMat = (r) => { const l2 = ri(r, 1, 4), l1 = l2 + ri(r, 2, 5), a = ri(r, l2 + 1, l1 - 1); return { A: [[a, l1 - a], [a - l2, l1 + l2 - a]], l1, l2 }; };
   const MIDTERM = [
-    { id: 'gs', topic: 'Iterative methods', make(r) {
-      const A = [[ri(r, 8, 12), ri(r, -2, 2), ri(r, -2, 2)], [ri(r, -2, 2), ri(r, 8, 12), ri(r, -2, 2)], [ri(r, -2, 2), ri(r, -2, 2), ri(r, 8, 12)]]; const b = [ri(r, 5, 30), ri(r, -20, 20), ri(r, 5, 40)];
-      const h = N.iterSolve(A, b, { method: 'gs', maxIt: 2, tol: 0 }); const x = h[2].x;
-      return { label: 'Gauss–Seidel 2 iterations', q: `\\text{Gauss–Seidel from }\\mathbf{x}^{(0)}=\\mathbf 0\\text{, 2 iterations. Give }x_1^{(2)}.\\ A=\\begin{bmatrix}${A.map((q) => q.join('&')).join('\\\\')}\\end{bmatrix},\\ \\mathbf b=(${b.join(',')})`, answer: x[0], tol: 1e-6,
-        steps: [`\\mathbf{x}^{(1)}=(${h[1].x.map((v) => fmt(v, 6)).join(',\\ ')})`, `\\mathbf{x}^{(2)}=(${x.map((v) => fmt(v, 6)).join(',\\ ')})`],
-        excel: (S, r0) => { A.forEach((row, i) => { row.forEach((v, j) => S.at(1 + j, r0 + i, v, { cls: 'input' })); S.at(4, r0 + i, b[i], { cls: 'input' }); }); const a = (i, j) => `$${'BCD'[j]}$${r0 + 1 + i}`, bb = (i) => `$E$${r0 + 1 + i}`; S.hdr(r0 + 3, 0, ['k', 'x1', 'x2', 'x3']); for (let k = 0; k <= 2; k++) { const R = r0 + 5 + k; S.row(R - 1, 0, [k, ...[0, 1, 2].map((i) => (k === 0 ? 0 : `=(${bb(i)}${[0, 1, 2].filter((j) => j !== i).map((j) => `-${a(i, j)}*${'BCD'[j]}${j < i ? R : R - 1}`).join('')})/${a(i, i)}`))]); } return r0 + 8; },
-        py: `import numpy as np\nA = np.array(${JSON.stringify(A)}, float); b = np.array(${JSON.stringify(b)}, float); x = np.zeros(3)\nfor k in range(2):\n    for i in range(3):\n        x[i] = (b[i] - A[i] @ x + A[i, i]*x[i]) / A[i, i]\n    print(k + 1, x)` };
-    } },
+    iterGen('jacobi'), iterGen('gs'),
     { id: 'eig2', topic: 'Eigenvalues', make(r) {
-      const a = ri(r, 1, 8), b = ri(r, 1, 4), d = ri(r, 1, 8); const tr = a + d, det = a * d - b * b; const l = (tr + Math.sqrt(tr * tr - 4 * det)) / 2;
-      return { label: 'largest eigenvalue', q: `\\text{Largest eigenvalue of }\\begin{bmatrix}${a}&${b}\\\\${b}&${d}\\end{bmatrix}`, answer: l, tol: 1e-6,
-        steps: [`\\det(A-\\lambda I)=\\lambda^2-${tr}\\lambda+${det}=0`, `\\lambda=\\frac{${tr}\\pm\\sqrt{${tr}^2-4(${det})}}{2}`, `\\lambda_{max}=${fmt(l, 8)}`],
-        excel: (S, r0) => kv(S, r0, [['a', a], ['b', b], ['d', d], ['λmax', `=((${B(r0)}+${B(r0 + 2)})+SQRT((${B(r0)}+${B(r0 + 2)})^2-4*(${B(r0)}*${B(r0 + 2)}-${B(r0 + 1)}^2)))/2`]]), py: `import numpy as np\nprint(max(np.linalg.eigvalsh([[${a}, ${b}], [${b}, ${d}]])))` };
+      const { A, l1, l2 } = eigMat(r); const [[a, b], [c, d]] = A;
+      return { label: 'biggest eigenvalue (by hand)', q: `\\text{Find both eigenvalues of }A=\\begin{bmatrix}${a}&${b}\\\\${c}&${d}\\end{bmatrix}.\\\\ \\text{Enter the biggest one.}`, answer: l1, tol: 1e-9,
+        steps: [`\\lambda^2-(a+d)\\lambda+(ad-bc)=\\lambda^2-${a + d}\\lambda+${a * d - b * c}=0`, `(\\lambda-${l1})(\\lambda-${l2})=0`, `\\lambda_1=${l1},\\quad\\lambda_2=${l2}`],
+        excel: (S, r0) => kv(S, r0, [['a', a], ['b', b], ['c', c], ['d', d], ['λ biggest', `=((${B(r0)}+${B(r0 + 3)})+SQRT((${B(r0)}+${B(r0 + 3)})^2-4*(${B(r0)}*${B(r0 + 3)}-${B(r0 + 1)}*${B(r0 + 2)})))/2`]]),
+        py: `import numpy as np\nprint(np.linalg.eigvals([[${a}, ${b}], [${c}, ${d}]]))` };
     } },
     { id: 'power', topic: 'Eigenvalues', make(r) {
-      const A = [[ri(r, 2, 6), 1, 0], [1, ri(r, 2, 6), 1], [0, 1, ri(r, 2, 6)]]; const rows = N.powerMethod(A, [1, 1, 1], { maxIt: 3, tol: 0 }); const lam = rows[2].lam;
-      return { label: 'power method λ after 3 iterations', q: `\\text{Power method on }\\begin{bmatrix}${A.map((q) => q.join('&')).join('\\\\')}\\end{bmatrix},\\ \\mathbf x_0=(1,1,1).\\ \\lambda\\text{ after 3 iterations?}`, answer: lam, tol: 1e-6,
-        steps: rows.slice(0, 3).map((q) => `\\mathbf y=(${q.y.map((v) => fmt(v, 5)).join(',')}),\\ \\lambda=${fmt(q.lam, 6)}`),
-        excel: (S, r0) => { A.forEach((row, i) => row.forEach((v, j) => S.at(1 + j, r0 + i, v, { cls: 'input' }))); S.hdr(r0 + 3, 0, ['k', 'x1', 'x2', 'x3', 'λ']); for (let k = 0; k < 4; k++) { const R = r0 + 5 + k; const y = (i) => `($B$${r0 + 1 + i}*B${R - 1}+$C$${r0 + 1 + i}*C${R - 1}+$D$${r0 + 1 + i}*D${R - 1})`; S.row(R - 1, 0, [k, ...(k === 0 ? [1, 1, 1, ''] : [`=${y(0)}/E${R}`, `=${y(1)}/E${R}`, `=${y(2)}/E${R}`, `=MAX(${y(0)},${y(1)},${y(2)})`])]); } return r0 + 9; },
-        py: `import numpy as np\nA = np.array(${JSON.stringify(A)}, float); x = np.ones(3)\nfor k in range(3):\n    y = A @ x; lam = y[np.argmax(abs(y))]; x = y/lam\n    print(k + 1, lam)` };
+      const { A, l1 } = eigMat(r); const rows = N.powerMethod(A, [1, 1], { maxIt: 3, tol: 0 }); let x = [1, 1];
+      const steps = rows.slice(0, 3).map((q) => { const s = `\\text{round ${q.k}: }A${vec(x, 5)}=${vec(q.y, 5)}\\Rightarrow\\lambda\\approx${fmt(q.lam, 6)},\\ \\mathbf x=${vec(q.xn, 5)}`; x = q.xn; return s; });
+      return { label: 'power method, 3 rounds', q: `\\text{Power method on }A=\\begin{bmatrix}${A[0].join('&')}\\\\${A[1].join('&')}\\end{bmatrix}\\text{ from }\\mathbf x=(1,1).\\\\ \\lambda\\text{ after 3 rounds?}`, answer: rows[2].lam, tol: 1e-6,
+        steps: [...steps, `\\text{(the true biggest eigenvalue is }${l1})`],
+        excel: (S, r0) => { A.forEach((row, i) => row.forEach((v, j) => S.at(1 + j, r0 + i, v, { cls: 'input' }))); S.hdr(r0 + 2, 0, ['round', 'x1', 'x2', 'λ = biggest of Ax']); for (let k = 0; k < 4; k++) { const R = r0 + 4 + k; const y = (i) => `($B$${r0 + 1 + i}*B${R - 1}+$C$${r0 + 1 + i}*C${R - 1})`; S.row(R - 1, 0, [k, ...(k === 0 ? [1, 1, ''] : [`=${y(0)}/D${R}`, `=${y(1)}/D${R}`, `=MAX(${y(0)},${y(1)})`])]); } return r0 + 8; },
+        py: `import numpy as np\nA = np.array(${JSON.stringify(A)}, float); x = np.ones(2)\nfor k in range(3):\n    y = A @ x; lam = y[np.argmax(abs(y))]; x = y/lam\n    print("round", k + 1, lam)` };
     } },
     { id: 'linreg', topic: 'Regression', make(r) {
-      const m = rd(0.5 + r() * 3, 1), c = ri(r, -3, 5); const x = [1, 2, 3, 4, 5]; const y = x.map((v) => rd(m * v + c + (r() - 0.5) * 2, 1)); const L = N.linReg(x, y);
-      return { label: 'least-squares slope', q: `\\text{Least-squares line through }(x,y)=${x.map((v, i) => `(${v},${y[i]})`).join(',')}.\\ \\text{Find the slope }a_1.`, answer: L.a1, tol: 1e-6,
-        steps: [`n=5,\\ \\sum x=${L.sx},\\ \\sum y=${fmt(L.sy_, 6)},\\ \\sum x^2=${L.sxx},\\ \\sum xy=${fmt(L.sxy, 6)}`, `a_1=\\frac{n\\sum xy-\\sum x\\sum y}{n\\sum x^2-(\\sum x)^2}=${fmt(L.a1, 8)}`, `a_0=${fmt(L.a0, 8)},\\ r^2=${fmt(L.r2, 6)}`],
-        excel: (S, r0) => { x.forEach((v, i) => { S.at(1 + i, r0, v, { cls: 'input' }); S.at(1 + i, r0 + 1, y[i], { cls: 'input' }); }); S.at(0, r0, 'x', { cls: 'label' }); S.at(0, r0 + 1, 'y', { cls: 'label' }); S.at(0, r0 + 2, 'SLOPE', { cls: 'label' }); S.at(1, r0 + 2, `=SLOPE(B${r0 + 2}:F${r0 + 2},B${r0 + 1}:F${r0 + 1})`, { cls: 'out' }); return r0 + 3; },
-        py: `import numpy as np\nprint(np.polyfit(${JSON.stringify(x)}, ${JSON.stringify(y)}, 1))` };
+      const a1 = ri(r, 1, 4), a0 = ri(r, 0, 5); const R = pick(r, [[0, 1, -1, -1, 1], [1, -1, -1, 1, 0], [1, -2, 0, 2, -1], [-1, 1, 1, -1, 0], [0, -1, 1, 1, -1]]);
+      const x = [1, 2, 3, 4, 5], y = x.map((v, i) => a0 + a1 * v + R[i]); const L = N.linReg(x, y); const ask = pick(r, ['a1', 'a0']);
+      return { label: ask === 'a1' ? 'best-fit slope a₁' : 'best-fit intercept a₀', q: `\\text{Best-fit line }y=a_0+a_1x\\text{ through:}\\\\ ${x.map((v, i) => `(${v},${y[i]})`).join(',')}.\\\\ \\text{Find }${ask === 'a1' ? 'a_1' : 'a_0'}.`, answer: ask === 'a1' ? L.a1 : L.a0, tol: 1e-6,
+        steps: [`n=5,\\ \\sum x=${L.sx},\\ \\sum y=${L.sy_},\\ \\sum x^2=${L.sxx},\\ \\sum xy=${L.sxy}`, `a_1=\\frac{5(${L.sxy})-(${L.sx})(${L.sy_})}{5(${L.sxx})-(${L.sx})^2}=\\frac{${5 * L.sxy - L.sx * L.sy_}}{${5 * L.sxx - L.sx * L.sx}}=${fmt(L.a1, 6)}`, `a_0=\\bar y-a_1\\bar x=${fmt(L.sy_ / 5, 5)}-${fmt(L.a1, 5)}(3)=${fmt(L.a0, 6)}`, `y=${fmt(L.a0, 5)}+${fmt(L.a1, 5)}x,\\quad r^2=${fmt(L.r2, 4)}`],
+        excel: (S, r0) => { x.forEach((v, i) => { S.at(1 + i, r0, v, { cls: 'input' }); S.at(1 + i, r0 + 1, y[i], { cls: 'input' }); }); S.at(0, r0, 'x', { cls: 'label' }); S.at(0, r0 + 1, 'y', { cls: 'label' }); S.at(0, r0 + 2, 'a₁ = SLOPE', { cls: 'label' }); S.at(1, r0 + 2, `=SLOPE(B${r0 + 2}:F${r0 + 2},B${r0 + 1}:F${r0 + 1})`, { cls: 'out' }); S.at(0, r0 + 3, 'a₀ = INTERCEPT', { cls: 'label' }); S.at(1, r0 + 3, `=INTERCEPT(B${r0 + 2}:F${r0 + 2},B${r0 + 1}:F${r0 + 1})`, { cls: 'out' }); return r0 + 4; },
+        py: `import numpy as np\na1, a0 = np.polyfit(${JSON.stringify(x)}, ${JSON.stringify(y)}, 1)\nprint("a1 =", a1, " a0 =", a0)` };
     } },
     { id: 'interp', topic: 'Interpolation', make(r) {
-      const x = [ri(r, 0, 2)]; x.push(x[0] + ri(r, 1, 2)); x.push(x[1] + ri(r, 1, 2)); const f = pick(r, [['\\ln', Math.log, 1], ['\\sqrt{\\ }', Math.sqrt, 0]]); const xs = x.map((v) => v + f[2]); const ys = xs.map((v) => rd(f[1](v), 6)); const xe = rd(xs[0] + (xs[2] - xs[0]) * (0.3 + r() * 0.4), 2);
+      const pa = ri(r, 1, 2), pb = ri(r, -3, 3), pc = ri(r, 0, 5); const f = (t) => pa * t * t + pb * t + pc;
+      const x0 = ri(r, 0, 2), x1 = x0 + ri(r, 1, 2), x2 = x1 + 2; const xs = [x0, x1, x2], ys = xs.map(f); const xe = x1 + 1;
       const T = N.divDiff(xs, ys); const v = N.newtonEval(xs, T, xe);
-      return { label: 'quadratic interpolation', q: `\\text{Quadratic interpolation through }${xs.map((q, i) => `(${q},${ys[i]})`).join(',')}\\text{ at }x=${xe}`, answer: v, tol: 1e-6,
-        steps: [`b_0=${fmt(T[0][0], 7)},\\ b_1=${fmt(T[1][0], 7)},\\ b_2=${fmt(T[2][0], 7)}`, `f_2(${xe})=b_0+b_1(x-${xs[0]})+b_2(x-${xs[0]})(x-${xs[1]})=${fmt(v, 8)}`],
-        excel: (S, r0) => { xs.forEach((q, i) => { S.at(1, r0 + i, q, { cls: 'input' }); S.at(2, r0 + i, ys[i], { cls: 'input' }); }); S.at(0, r0 + 3, 'x', { cls: 'label' }); S.at(1, r0 + 3, xe, { cls: 'input' }); const Lg = (i) => [0, 1, 2].filter((j) => j !== i).map((j) => `($B$${r0 + 4}-B${r0 + 1 + j})/(B${r0 + 1 + i}-B${r0 + 1 + j})`).join('*'); S.at(0, r0 + 4, 'Lagrange f₂(x)', { cls: 'label' }); S.at(1, r0 + 4, '=' + [0, 1, 2].map((i) => `C${r0 + 1 + i}*${Lg(i)}`).join('+'), { cls: 'out' }); return r0 + 5; },
+      return { label: 'Newton interpolation (3 points)', q: `\\text{Newton's divided differences through:}\\\\ ${xs.map((q, i) => `(${q},${ys[i]})`).join(',\\ ')}.\\\\ \\text{Estimate }y\\text{ at }x=${xe}.`, answer: v, tol: 1e-9,
+        steps: [`\\text{1st: }\\frac{${ys[1]}-${ys[0]}}{${x1}-${x0}}=${fmt(T[1][0], 6)},\\quad\\frac{${ys[2]}-${ys[1]}}{${x2}-${x1}}=${fmt(T[1][1], 6)}`, `\\text{2nd: }\\frac{${fmt(T[1][1], 6)}-${fmt(T[1][0], 6)}}{${x2}-${x0}}=${fmt(T[2][0], 6)}`, `b_0=${ys[0]},\\ b_1=${fmt(T[1][0], 6)},\\ b_2=${fmt(T[2][0], 6)}`, `f(${xe})=${ys[0]}+${fmt(T[1][0], 6)}(${xe}-${x0})+${fmt(T[2][0], 6)}(${xe}-${x0})(${xe}-${x1})=${fmt(v, 6)}`.replace(/\+-/g, '-')],
+        excel: (S, r0) => { xs.forEach((q, i) => { S.at(1, r0 + i, q, { cls: 'input' }); S.at(2, r0 + i, ys[i], { cls: 'input' }); }); S.at(0, r0 + 3, 'x', { cls: 'label' }); S.at(1, r0 + 3, xe, { cls: 'input' }); const Lg = (i) => [0, 1, 2].filter((j) => j !== i).map((j) => `($B$${r0 + 4}-B${r0 + 1 + j})/(B${r0 + 1 + i}-B${r0 + 1 + j})`).join('*'); S.at(0, r0 + 4, 'estimate (Lagrange)', { cls: 'label' }); S.at(1, r0 + 4, '=' + [0, 1, 2].map((i) => `C${r0 + 1 + i}*${Lg(i)}`).join('+'), { cls: 'out' }); return r0 + 5; },
         py: `from scipy.interpolate import lagrange\nprint(lagrange(${JSON.stringify(xs)}, ${JSON.stringify(ys)})(${xe}))` };
     } },
-    { id: 'cdiff', topic: 'Differentiation', make(r) {
-      const [ft, f, xl] = pick(r, [['e^{x}', Math.exp, (x) => `EXP(${x})`], ['\\sin x', Math.sin, (x) => `SIN(${x})`], ['x^3', (x) => x ** 3, (x) => `${x}^3`], ['\\ln x', Math.log, (x) => `LN(${x})`]]); const x = rd(1 + r(), 2), h = pick(r, [0.1, 0.05, 0.2]); const D = (f(x + h) - f(x - h)) / (2 * h);
-      return { label: 'central difference', q: `\\text{Central difference }O(h^2)\\text{ estimate of }f'(${x})\\text{ for }f=${ft},\\ h=${h}`, answer: D, tol: 1e-6,
-        steps: [`f(x+h)=${fmt(f(x + h), 8)},\\ f(x-h)=${fmt(f(x - h), 8)}`, `f'\\approx\\frac{f(x+h)-f(x-h)}{2h}=${fmt(D, 8)}`],
-        excel: (S, r0) => kv(S, r0, [['x', x], ['h', h], ["f'(x) ≈", `=(${xl(`(${B(r0)}+${B(r0 + 1)})`)}-${xl(`(${B(r0)}-${B(r0 + 1)})`)})/(2*${B(r0 + 1)})`]]), py: `import numpy as np\nf = lambda x: ${NM.F.toPython(xl('x'))}\nx, h = ${x}, ${h}\nprint((f(x + h) - f(x - h))/(2*h))` };
+    { id: 'spline', topic: 'Splines', make(r) {
+      const h = pick(r, [1, 2]); const xs = [0, h, 2 * h]; const ys = [ri(r, 0, 6), ri(r, 0, 6), ri(r, 0, 6)]; if (ys[0] - 2 * ys[1] + ys[2] === 0) ys[1] += 2;
+      const s0 = (ys[1] - ys[0]) / h, s1 = (ys[2] - ys[1]) / h; const c1 = (3 * (s1 - s0)) / (4 * h);
+      return { label: 'natural cubic spline c₁', q: `\\text{Natural cubic spline through:}\\\\ ${xs.map((q, i) => `(${q},${ys[i]})`).join(',\\ ')}.\\\\ \\text{Find }c_1.`, answer: c1, tol: 1e-9,
+        steps: [`h=${h},\\ \\text{slopes: }\\frac{${ys[1]}-${ys[0]}}{${h}}=${fmt(s0, 5)},\\ \\frac{${ys[2]}-${ys[1]}}{${h}}=${fmt(s1, 5)}`, `\\text{natural ends: }c_0=c_2=0`, `h\\,c_0+2(h+h)\\,c_1+h\\,c_2=3(\\text{slope}_1-\\text{slope}_0)\\Rightarrow ${4 * h}c_1=3(${fmt(s1, 5)}-(${fmt(s0, 5)}))=${fmt(3 * (s1 - s0), 5)}`, `c_1=${fmt(c1, 6)}`],
+        excel: (S, r0) => kv(S, r0, [['h', h], ['y0', ys[0]], ['y1', ys[1]], ['y2', ys[2]], ['c₁', `=3*((${B(r0 + 3)}-${B(r0 + 2)})/${B(r0)}-(${B(r0 + 2)}-${B(r0 + 1)})/${B(r0)})/(4*${B(r0)})`]]),
+        py: `from scipy.interpolate import CubicSpline\ncs = CubicSpline(${JSON.stringify(xs)}, ${JSON.stringify(ys)}, bc_type='natural')\nprint("c1 =", cs.c[1][1])` };
     } },
-    { id: 'trap', topic: 'Integration', make(r) {
-      const rule = pick(r, ['trap', 'simp13']); const [ft, fx, xl] = pick(r, [['e^{-x^2}', 'EXP(-x^2)'], ['\\frac{1}{1+x^2}', '1/(1+x^2)'], ['x\\,e^{x}', 'x*EXP(x)'], ['\\sqrt{1+x^3}', 'SQRT(1+x^3)']].map((q) => [q[0], NM.F.compile(q[1]), q[1]])); const b = pick(r, [1, 2]); const I = N.quad(fx, 0, b, 4, rule);
-      return { label: (rule === 'trap' ? 'trapezoidal' : 'Simpson 1/3') + ' n = 4', q: `\\int_0^{${b}}${ft}\\,dx\\text{ by the composite ${rule === 'trap' ? 'trapezoidal rule' : "Simpson's 1/3 rule"}, } n=4`, answer: I, tol: 1e-6,
-        steps: [`h=${b / 4},\\ f_i=${[0, 1, 2, 3, 4].map((i) => fmt(fx((i * b) / 4), 6)).join(',\\ ')}`, rule === 'trap' ? `I\\approx\\frac h2[f_0+2(f_1+f_2+f_3)+f_4]=${fmt(I, 8)}` : `I\\approx\\frac h3[f_0+4f_1+2f_2+4f_3+f_4]=${fmt(I, 8)}`],
-        excel: (S, r0) => { const w = rule === 'trap' ? [1, 2, 2, 2, 1] : [1, 4, 2, 4, 1]; S.hdr(r0, 0, ['i', 'x', 'f', 'w']); for (let i = 0; i <= 4; i++) S.row(r0 + 1 + i, 0, [i, (i * b) / 4, '=' + NM.F.toExcel(xl, { x: `B${r0 + 2 + i}` }), w[i]]); S.at(0, r0 + 6, 'I', { cls: 'label' }); S.at(1, r0 + 6, `=${b / 4}/${rule === 'trap' ? 2 : 3}*SUMPRODUCT(C${r0 + 2}:C${r0 + 6},D${r0 + 2}:D${r0 + 6})`, { cls: 'out' }); return r0 + 7; },
-        py: `import numpy as np\nfrom scipy import integrate\nx = np.linspace(0, ${b}, 5); f = ${NM.F.toPython(xl)}\nprint(${rule === 'trap' ? 'integrate.trapezoid(f, x)' : 'integrate.simpson(f, x=x)'})` };
+    { id: 'diff', topic: 'Differentiation', make(r) {
+      const [fe, de] = pick(r, [['x^2', '2*x'], ['x^3', '3*x^2'], ['2*x^2+x', '4*x+1'], ['x^3-x', '3*x^2-1']]); const f = NM.F.compile(fe), df = NM.F.compile(de);
+      const x = ri(r, 1, 3), h = pick(r, [0.5, 1]); const rule = pick(r, ['forward', 'backward', 'central']);
+      const a = f(x - h), m = f(x), c = f(x + h); const val = { forward: (c - m) / h, backward: (m - a) / h, central: (c - a) / (2 * h) };
+      return { label: rule + ' difference', q: `\\text{${rule[0].toUpperCase() + rule.slice(1)} difference estimate of }f'(${x})\\text{ for }f(x)=${TX(fe)},\\ h=${h}`, answer: val[rule], tol: 1e-9,
+        steps: [`f(${x - h})=${fmt(a, 6)},\\ f(${x})=${fmt(m, 6)},\\ f(${x + h})=${fmt(c, 6)}`, `\\text{forward}=\\frac{${fmt(c, 6)}-${fmt(m, 6)}}{${h}}=${fmt(val.forward, 6)},\\ \\text{backward}=\\frac{${fmt(m, 6)}-${fmt(a, 6)}}{${h}}=${fmt(val.backward, 6)},\\ \\text{central}=\\frac{${fmt(c, 6)}-${fmt(a, 6)}}{${2 * h}}=${fmt(val.central, 6)}`, `\\text{exact }f'(${x})=${fmt(df(x), 6)}\\text{ — central is closest}`],
+        excel: (S, r0) => kv(S, r0, [['x', x], ['h', h], [rule, { forward: `=(${XE(fe, `(${B(r0)}+${B(r0 + 1)})`)}-${XE(fe, B(r0))})/${B(r0 + 1)}`, backward: `=(${XE(fe, B(r0))}-${XE(fe, `(${B(r0)}-${B(r0 + 1)})`)})/${B(r0 + 1)}`, central: `=(${XE(fe, `(${B(r0)}+${B(r0 + 1)})`)}-${XE(fe, `(${B(r0)}-${B(r0 + 1)})`)})/(2*${B(r0 + 1)})` }[rule]]]),
+        py: `f = lambda x: ${PY(fe)}\nx, h = ${x}, ${h}\nprint("forward ", (f(x + h) - f(x))/h)\nprint("backward", (f(x) - f(x - h))/h)\nprint("central ", (f(x + h) - f(x - h))/(2*h))` };
     } },
   ];
+  // integration: LRAM, RRAM, MRAM, Trapezoid, Simpson (n = 4)
+  const QF = [['x^2', 0, 2, 8 / 3], ['x^3', 0, 2, 4], ['1/x', 1, 3, Math.log(3)], ['EXP(x)', 0, 1, Math.E - 1], ['3*x^2+2', 0, 4, 72]];
+  const QNAME = { lram: 'LRAM (left rectangles)', rram: 'RRAM (right rectangles)', mram: 'MRAM (midpoint rectangles)', trap: 'Trapezoid rule', simp13: "Simpson's 1/3 rule" };
+  const quadGen = (id, rules) => ({ id, topic: 'Integration', make(r) {
+    const [fe, a, b, ex] = pick(r, QF); const rule = pick(r, rules); const n = 4, h = (b - a) / n; const f = NM.F.compile(fe);
+    const xs = [0, 1, 2, 3, 4].map((i) => a + i * h); const ys = xs.map(f); const I = N.quad(f, a, b, n, rule);
+    const all = ['lram', 'rram', 'mram', 'trap', 'simp13'].map((q) => `\\text{${q === 'simp13' ? 'Simpson' : q === 'trap' ? 'Trap' : q.toUpperCase()}}=${fmt(N.quad(f, a, b, n, q), 6)}`).join(',\\ ');
+    const how = { lram: `h[f_0+f_1+f_2+f_3]=${h}(${ys.slice(0, 4).map((v) => fmt(v, 5)).join('+')})`, rram: `h[f_1+f_2+f_3+f_4]=${h}(${ys.slice(1).map((v) => fmt(v, 5)).join('+')})`, mram: `h[f(m_1)+\\dots+f(m_4)]=${h}(${xs.slice(0, 4).map((x) => fmt(f(x + h / 2), 5)).join('+')})`, trap: `\\frac h2[f_0+2f_1+2f_2+2f_3+f_4]`, simp13: `\\frac h3[f_0+4f_1+2f_2+4f_3+f_4]` }[rule];
+    const w = { lram: [1, 1, 1, 1, 0], rram: [0, 1, 1, 1, 1], trap: [1, 2, 2, 2, 1], simp13: [1, 4, 2, 4, 1] }[rule]; const mult = { lram: h, rram: h, mram: h, trap: h / 2, simp13: h / 3 }[rule];
+    return { label: QNAME[rule] + ', n = 4', q: `\\int_{${a}}^{${b}}${TX(fe)}\\,dx\\text{ by ${QNAME[rule]} with }n=4`, answer: I, tol: 1e-6,
+      steps: [`h=\\frac{${b}-${a}}{4}=${h};\\quad ${xs.map((x, i) => `f(${fmt(x, 4)})=${fmt(ys[i], 6)}`).join(',\\ ')}`, `${how}=${fmt(I, 6)}`, `\\text{exact}=${fmt(ex, 6)},\\ \\text{error}=${fmt(Math.abs((ex - I) / ex) * 100, 4)}\\%`, `\\text{compare (n = 4): }${all}`],
+      excel: (S, r0) => { S.hdr(r0, 0, ['i', rule === 'mram' ? 'midpoint' : 'x', 'f', 'weight']); for (let i = 0; i <= 4; i++) { const R = r0 + 2 + i; S.row(R - 1, 0, [i, rule === 'mram' ? (i < 4 ? xs[i] + h / 2 : '') : xs[i], rule === 'mram' && i === 4 ? '' : '=' + XE(fe, `B${R}`), rule === 'mram' ? (i < 4 ? 1 : 0) : w[i]]); } S.at(0, r0 + 6, 'I ≈', { cls: 'label' }); S.at(1, r0 + 6, `=${mult}*SUMPRODUCT(C${r0 + 2}:C${r0 + 5 + (rule === 'mram' ? 0 : 1)},D${r0 + 2}:D${r0 + 5 + (rule === 'mram' ? 0 : 1)})`, { cls: 'out' }); return r0 + 7; },
+      py: `import numpy as np\nf = lambda x: ${PY(fe)}\na, b, n = ${a}, ${b}, 4\nh = (b - a)/n; x = a + h*np.arange(n + 1); y = f(x)\nprint("LRAM", h*y[:-1].sum()); print("RRAM", h*y[1:].sum()); print("MRAM", h*f(x[:-1] + h/2).sum())\nprint("Trap", h/2*(y[0] + 2*y[1:-1].sum() + y[-1])); print("Simpson", h/3*(y[0] + 4*y[1:-1:2].sum() + 2*y[2:-1:2].sum() + y[-1]))` };
+  } });
+  MIDTERM.push(quadGen('rect', ['lram', 'rram', 'mram']), quadGen('simp', ['trap', 'simp13']),
+    { id: 'qdata', topic: 'Integration', make(r) {
+      const dt = pick(r, [1, 2]); const t = [0, 1, 2, 3, 4, 5].map((i) => i * dt); const v = [0, ...[1, 2, 3, 4].map(() => ri(r, 2, 12)), ri(r, 0, 6)]; const cum = N.cumTrap(t, v); const T = cum[5];
+      return { label: 'distance from speed readings', q: `\\text{Speed readings (m/s):}\\\\ ${t.map((q, i) => `v(${q})=${v[i]}`).join(',\\ ')}.\\\\ \\text{Distance by trapezoids?}`, answer: T, tol: 1e-9,
+        steps: [t.slice(1).map((q, i) => `${dt}\\cdot\\frac{${v[i]}+${v[i + 1]}}{2}=${fmt(cum[i + 1] - cum[i], 5)}`).join(',\\ '), `\\text{total}=${fmt(T, 6)}\\text{ m}`],
+        excel: (S, r0) => { S.hdr(r0, 0, ['t', 'v']); t.forEach((q, i) => S.row(r0 + 1 + i, 0, [q, v[i]], () => ({ cls: 'input' }))); S.at(0, r0 + 7, 'distance', { cls: 'label' }); S.at(1, r0 + 7, `=SUMPRODUCT(A${r0 + 3}:A${r0 + 7}-A${r0 + 2}:A${r0 + 6},(B${r0 + 3}:B${r0 + 7}+B${r0 + 2}:B${r0 + 6})/2)`, { cls: 'out' }); return r0 + 8; },
+        py: `import numpy as np\nt = np.array(${JSON.stringify(t)}, float); v = np.array(${JSON.stringify(v)}, float)\nprint(np.sum((t[1:] - t[:-1])*(v[1:] + v[:-1])/2))` };
+    } });
 
-  // ======================= FINAL (W10–W13) =======================
+  // ======================= FINAL (W10–W13) — simple numbers, same methods as the lessons =======================
+  const fe = (v, d = 6) => fmt(v, d);
   const FINAL = [
-    { id: 'invlap', topic: 'Laplace', make(r) {
-      const a = ri(r, 1, 4), b = a + ri(r, 1, 4), A = ri(r, 1, 9), t = pick(r, [0.5, 1, 2]); const c1 = A / (b - a), c2 = -A / (b - a); const v = c1 * Math.exp(-a * t) + c2 * Math.exp(-b * t);
-      return { label: 'inverse Laplace by partial fractions', q: `F(s)=\\frac{${A}}{(s+${a})(s+${b})}.\\ \\text{Find } f(${t}).`, answer: v, tol: 1e-6,
-        steps: [`\\frac{${A}}{(s+${a})(s+${b})}=\\frac{${fmt(c1, 5)}}{s+${a}}+\\frac{${fmt(c2, 5)}}{s+${b}}`, `f(t)=${fmt(c1, 5)}e^{-${a}t}${c2 < 0 ? '-' : '+'}${fmt(Math.abs(c2), 5)}e^{-${b}t}`, `f(${t})=${fmt(v, 8)}`],
-        excel: (S, r0) => kv(S, r0, [['A', A], ['a', a], ['b', b], ['t', t], ['f(t)', `=${B(r0)}/(${B(r0 + 2)}-${B(r0 + 1)})*(EXP(-${B(r0 + 1)}*${B(r0 + 3)})-EXP(-${B(r0 + 2)}*${B(r0 + 3)}))`]]),
-        py: `import sympy as sp\ns, t = sp.symbols('s t', positive=True)\nf = sp.inverse_laplace_transform(${A}/((s + ${a})*(s + ${b})), s, t)\nprint(f, '->', float(f.subs(t, ${t})))` };
+    { id: 'ltab', topic: 'Laplace', make(r) {
+      const kind = pick(r, ['exp', 'sin', 'cos', 'tn']); const s = ri(r, 1, 4); let q, F, steps, xl, py;
+      if (kind === 'exp') { const a = ri(r, 1, 4), K = ri(r, 1, 6); F = K / (s + a); q = `\\mathcal L\\{${K === 1 ? '' : K}e^{-${a === 1 ? '' : a}t}\\}`; steps = [`e^{at}\\to\\frac1{s-a}\\Rightarrow F(s)=\\frac{${K}}{s+${a}}`, `F(${s})=\\frac{${K}}{${s}+${a}}=${fe(F)}`]; xl = `=${K}/(${s}+${a})`; py = `print(${K}/(${s}+${a}))`; }
+      else if (kind === 'tn') { const n = ri(r, 1, 3); const f = [1, 1, 2, 6][n]; F = f / s ** (n + 1); q = `\\mathcal L\\{t^{${n}}\\}`; steps = [`t^n\\to\\frac{n!}{s^{n+1}}\\Rightarrow F(s)=\\frac{${f}}{s^{${n + 1}}}`, `F(${s})=\\frac{${f}}{${s}^{${n + 1}}}=${fe(F)}`]; xl = `=FACT(${n})/${s}^${n + 1}`; py = `import math\nprint(math.factorial(${n})/${s}**${n + 1})`; }
+      else { const w = ri(r, 1, 4); const top = kind === 'sin' ? w : s; F = top / (s * s + w * w); q = `\\mathcal L\\{\\${kind} ${w === 1 ? '' : w}t\\}`; steps = [`\\${kind}\\,\\omega t\\to\\frac{${kind === 'sin' ? '\\omega' : 's'}}{s^2+\\omega^2}\\Rightarrow F(s)=\\frac{${kind === 'sin' ? w : 's'}}{s^2+${w * w}}`, `F(${s})=\\frac{${top}}{${s * s}+${w * w}}=${fe(F)}`]; xl = `=${top}/(${s}^2+${w}^2)`; py = `print(${top}/(${s}**2 + ${w}**2))`; }
+      return { label: 'Laplace table', q: `\\text{Use the table: find }${q}\\text{ and evaluate it at }s=${s}.`, answer: F, tol: 1e-6, steps, excel: (S, r0) => kv(S, r0, [['F(s)', xl]]), py };
     } },
-    { id: 'rc', topic: 'Laplace', make(r) {
-      const R = pick(r, [1000, 2200, 4700, 10000]), Cc = pick(r, [10e-6, 47e-6, 100e-6]), V = pick(r, [5, 9, 12]), tau = R * Cc, t = rd(tau * (0.5 + r() * 2), 4); const v = V * (1 - Math.exp(-t / tau));
-      return { label: 'RC step response', q: `\\text{RC circuit: }R=${R}\\,\\Omega,\\ C=${Cc * 1e6}\\,\\mu F,\\ V_s=${V}\\,V,\\ v_C(0)=0.\\ \\text{Find }v_C(${t}\\,s).`, unit: 'V', answer: v, tol: 1e-5,
-        steps: [`RC\\,v'+v=V_s\\Rightarrow V(s)=\\frac{V_s}{s(RCs+1)}`, `v_C(t)=V_s(1-e^{-t/RC}),\\ \\tau=${fmt(tau, 5)}\\,s`, `v_C(${t})=${fmt(v, 7)}\\,V`],
-        excel: (S, r0) => kv(S, r0, [['R', R], ['C', Cc], ['Vs', V], ['t', t], ['vC', `=${B(r0 + 2)}*(1-EXP(-${B(r0 + 3)}/(${B(r0)}*${B(r0 + 1)})))`]]), py: `import math\nprint(${V}*(1 - math.exp(-${t}/(${R}*${Cc}))))` };
+    { id: 'pfrac', topic: 'Laplace', make(r) {
+      const a = ri(r, 1, 3), b = a + ri(r, 1, 3), k = ri(r, 1, 4), A = k * (b - a), t = pick(r, [0.5, 1, 2]); const v = k * (Math.exp(-a * t) - Math.exp(-b * t));
+      return { label: 'inverse Laplace by partial fractions', q: `F(s)=\\frac{${A}}{(s+${a})(s+${b})}.\\\\ \\text{Split into simple fractions, find }f(t)\\text{ and }f(${t}).`, answer: v, tol: 1e-6,
+        steps: [`\\text{cover-up at }s=-${a}:\\ \\frac{${A}}{-${a}+${b}}=${k};\\quad\\text{at }s=-${b}:\\ \\frac{${A}}{-${b}+${a}}=-${k}`, `F(s)=\\frac{${k}}{s+${a}}-\\frac{${k}}{s+${b}}\\ \\Rightarrow\\ f(t)=${k === 1 ? '' : k}e^{-${a === 1 ? '' : a}t}-${k === 1 ? '' : k}e^{-${b}t}`, `f(${t})=${fe(v, 8)}`],
+        excel: (S, r0) => kv(S, r0, [['k', k], ['a', a], ['b', b], ['t', t], ['f(t)', `=${B(r0)}*(EXP(-${B(r0 + 1)}*${B(r0 + 3)})-EXP(-${B(r0 + 2)}*${B(r0 + 3)}))`]]),
+        py: `import sympy as sp\ns, t = sp.symbols('s t', positive=True)\nF = ${A}/((s + ${a})*(s + ${b}))\nprint(sp.apart(F, s))\nf = sp.inverse_laplace_transform(F, s, t)\nprint(f, '->', float(f.subs(t, ${t})))` };
+    } },
+    { id: 'ivp', topic: 'Laplace', make(r) {
+      const a = ri(r, 1, 4), K = a * ri(r, 1, 5), t = pick(r, [0.5, 1, 2]); const ss = K / a; const v = ss * (1 - Math.exp(-a * t));
+      return { label: 'first-order ODE by Laplace', q: `y'+${a === 1 ? '' : a}y=${K},\\ y(0)=0.\\\\ \\text{Solve with the Laplace transform and find }y(${t}).`, answer: v, tol: 1e-6,
+        steps: [`sY+${a}Y=\\frac{${K}}{s}\\Rightarrow Y=\\frac{${K}}{s(s+${a})}`, `Y=\\frac{${fe(ss, 4)}}{s}-\\frac{${fe(ss, 4)}}{s+${a}}\\Rightarrow y(t)=${fe(ss, 4)}-${fe(ss, 4)}e^{-${a === 1 ? '' : a}t}`, `y(${t})=${fe(v, 8)}`],
+        excel: (S, r0) => kv(S, r0, [['a', a], ['K', K], ['t', t], ['y(t)', `=${B(r0 + 1)}/${B(r0)}*(1-EXP(-${B(r0)}*${B(r0 + 2)}))`]]), py: `import math\nprint(${K}/${a}*(1 - math.exp(-${a}*${t})))` };
     } },
     { id: 'euler', topic: 'ODEs', make(r) {
-      const k = pick(r, [0.5, 1, 2]), y0 = ri(r, 1, 4), h = pick(r, [0.1, 0.2, 0.25]); const f = (t, y) => t - k * y; let y = y0, t = 0; const st = [];
-      for (let i = 0; i < 2; i++) { const yn = y + h * f(t, y); st.push(`y_{${i + 1}}=y_${i}+h(t_${i}-${k}y_${i})=${fmt(y, 6)}+${h}(${fmt(t, 3)}-${k}\\cdot${fmt(y, 6)})=${fmt(yn, 7)}`); y = yn; t += h; }
-      return { label: "Euler's method 2 steps", q: `y'=t-${k}y,\\ y(0)=${y0},\\ h=${h}.\\ \\text{Euler: find }y(${rd(2 * h, 3)}).`, answer: y, tol: 1e-6, steps: st,
-        excel: (S, r0) => { S.hdr(r0, 0, ['t', 'y']); S.row(r0 + 1, 0, [0, y0]); for (let i = 1; i <= 2; i++) S.row(r0 + 1 + i, 0, [`=A${r0 + 1 + i}+${h}`, `=B${r0 + 1 + i}+${h}*(A${r0 + 1 + i}-${k}*B${r0 + 1 + i})`]); return r0 + 4; },
-        py: `t, y, h = 0, ${y0}, ${h}\nfor i in range(2):\n    y += h*(t - ${k}*y); t += h\n    print(t, y)` };
+      const c = ri(r, 1, 3), y0 = ri(r, 1, 4), h = pick(r, [0.5, 0.25]); const f = (t, y) => t + c * y; let y = y0, t = 0; const stps = [];
+      for (let i = 0; i < 3; i++) { const k = f(t, y); const yn = y + h * k; stps.push(`y_{${i + 1}}=${fe(y)}+${h}(${fe(t, 3)}+${c === 1 ? '' : c}\\cdot${fe(y)})=${fe(yn)}`); y = yn; t += h; }
+      return { label: "Euler's method, 3 steps", q: `y'=t+${c === 1 ? '' : c}y,\\ y(0)=${y0},\\ h=${h}.\\ \\text{Use Euler to find }y(${3 * h}).`, answer: y, tol: 1e-6, steps: stps,
+        excel: (S, r0) => { S.hdr(r0, 0, ['t', 'y']); S.row(r0 + 1, 0, [0, y0]); for (let i = 1; i <= 3; i++) S.row(r0 + 1 + i, 0, [`=A${r0 + 1 + i}+${h}`, `=B${r0 + 1 + i}+${h}*(A${r0 + 1 + i}+${c}*B${r0 + 1 + i})`]); return r0 + 5; },
+        py: `t, y, h = 0, ${y0}, ${h}\nfor i in range(3):\n    y += h*(t + ${c}*y); t += h\n    print(t, y)` };
+    } },
+    { id: 'heun', topic: 'ODEs', make(r) {
+      const a = ri(r, 1, 3), y0 = ri(r, 1, 5), h = pick(r, [0.5, 0.25, 0.1]); const sgn = pick(r, [1, -1]); const f = (t, y) => sgn * a * y; const s1 = N.odeStep.heun(f, 0, y0, h);
+      const L = `${sgn < 0 ? '-' : ''}${a === 1 ? '' : a}y`;
+      return { label: 'Heun, one step', q: `y'=${L},\\ y(0)=${y0},\\ h=${h}.\\ \\text{One Heun step: }y(${h})=?`, answer: s1.y, tol: 1e-7,
+        steps: [`k_1=f(0,${y0})=${fe(s1.k[0])}`, `k_2=f(${h},\\ ${y0}+${h}(${fe(s1.k[0])}))=${fe(s1.k[1])}`, `y_1=${y0}+${h}\\cdot\\frac{${fe(s1.k[0])}+${fe(s1.k[1])}}{2}=${fe(s1.y, 8)}`],
+        excel: (S, r0) => kv(S, r0, [['h', h], ['y0', y0], ['k1', `=${sgn * a}*${B(r0 + 1)}`], ['k2', `=${sgn * a}*(${B(r0 + 1)}+${B(r0)}*${B(r0 + 2)})`], ['y1', `=${B(r0 + 1)}+${B(r0)}*(${B(r0 + 2)}+${B(r0 + 3)})/2`]]),
+        py: `f = lambda t, y: ${sgn * a}*y\nh, y0 = ${h}, ${y0}\nk1 = f(0, y0); k2 = f(h, y0 + h*k1)\nprint(k1, k2, y0 + h*(k1 + k2)/2)` };
     } },
     { id: 'rk4', topic: 'ODEs', make(r) {
-      const a = pick(r, [0.5, 1, 1.5]), y0 = ri(r, 1, 3), h = pick(r, [0.1, 0.2, 0.5]); const f = (t, y) => -a * y + t; const st = N.odeStep.rk4(f, 0, y0, h);
-      return { label: 'RK4 one step', q: `y'=-${a}y+t,\\ y(0)=${y0},\\ h=${h}.\\ \\text{One RK4 step: }y(${h})=?`, answer: st.y, tol: 1e-7,
-        steps: st.k.map((kk, i) => `k_${i + 1}=${fmt(kk, 8)}`).concat([`y_1=y_0+\\frac h6(k_1+2k_2+2k_3+k_4)=${fmt(st.y, 9)}`]),
-        excel: (S, r0) => { const f2 = (t, y) => `(-${a}*(${y})+(${t}))`; S.at(0, r0, 'h', { cls: 'label' }); S.at(1, r0, h, { cls: 'input' }); S.at(0, r0 + 1, 'y0', { cls: 'label' }); S.at(1, r0 + 1, y0, { cls: 'input' }); const H = B(r0), Y = B(r0 + 1);
+      const a = ri(r, 1, 2), y0 = ri(r, 1, 3), h = pick(r, [0.5, 0.2, 0.1]); const f = (t, y) => t - a * y; const s1 = N.odeStep.rk4(f, 0, y0, h);
+      return { label: 'RK4, one step', q: `y'=t-${a === 1 ? '' : a}y,\\ y(0)=${y0},\\ h=${h}.\\ \\text{One RK4 step: }y(${h})=?`, answer: s1.y, tol: 1e-7,
+        steps: s1.k.map((kk, i) => `k_${i + 1}=${fe(kk, 7)}`).concat([`y_1=y_0+\\frac h6(k_1+2k_2+2k_3+k_4)=${fe(s1.y, 8)}`]),
+        excel: (S, r0) => { const f2 = (t, y) => `((${t})-${a}*(${y}))`; S.at(0, r0, 'h', { cls: 'label' }); S.at(1, r0, h, { cls: 'input' }); S.at(0, r0 + 1, 'y0', { cls: 'label' }); S.at(1, r0 + 1, y0, { cls: 'input' }); const H = B(r0), Y = B(r0 + 1);
           S.at(0, r0 + 2, 'k1', { cls: 'label' }); S.at(1, r0 + 2, '=' + f2('0', Y)); S.at(0, r0 + 3, 'k2', { cls: 'label' }); S.at(1, r0 + 3, '=' + f2(`${H}/2`, `${Y}+${H}/2*B${r0 + 3}`)); S.at(0, r0 + 4, 'k3', { cls: 'label' }); S.at(1, r0 + 4, '=' + f2(`${H}/2`, `${Y}+${H}/2*B${r0 + 4}`)); S.at(0, r0 + 5, 'k4', { cls: 'label' }); S.at(1, r0 + 5, '=' + f2(H, `${Y}+${H}*B${r0 + 5}`));
           S.at(0, r0 + 6, 'y1', { cls: 'label' }); S.at(1, r0 + 6, `=${Y}+${H}/6*(B${r0 + 3}+2*B${r0 + 4}+2*B${r0 + 5}+B${r0 + 6})`, { cls: 'out' }); return r0 + 7; },
-        py: `f = lambda t, y: -${a}*y + t\nh, y0 = ${h}, ${y0}\nk1 = f(0, y0); k2 = f(h/2, y0 + h/2*k1); k3 = f(h/2, y0 + h/2*k2); k4 = f(h, y0 + h*k3)\nprint(k1, k2, k3, k4, y0 + h/6*(k1 + 2*k2 + 2*k3 + k4))` };
+        py: `f = lambda t, y: t - ${a}*y\nh, y0 = ${h}, ${y0}\nk1 = f(0, y0); k2 = f(h/2, y0 + h/2*k1); k3 = f(h/2, y0 + h/2*k2); k4 = f(h, y0 + h*k3)\nprint(k1, k2, k3, k4, y0 + h/6*(k1 + 2*k2 + 2*k3 + k4))` };
     } },
-    { id: 'heat', topic: 'BVP / PDE', make(r) {
-      const rr = pick(r, [0.2, 0.25, 0.4, 0.5]); const T = [ri(r, 0, 100), ri(r, 0, 100), ri(r, 0, 100)]; const v = rr * (T[0] + T[2]) + (1 - 2 * rr) * T[1];
-      return { label: 'explicit heat-equation step', q: `\\text{Explicit scheme with } r=${rr}:\\ T_{i-1}^{\\ell}=${T[0]},\\ T_i^{\\ell}=${T[1]},\\ T_{i+1}^{\\ell}=${T[2]}.\\ T_i^{\\ell+1}=?`, answer: v, tol: 1e-9,
-        steps: [`T_i^{\\ell+1}=rT_{i-1}+(1-2r)T_i+rT_{i+1}`, `=${rr}(${T[0]})+${rd(1 - 2 * rr, 3)}(${T[1]})+${rr}(${T[2]})=${fmt(v, 6)}`, rr <= 0.5 ? '\\text{stable since }r\\le\\tfrac12' : '\\text{unstable}'],
-        excel: (S, r0) => kv(S, r0, [['r', rr], ['T(i−1)', T[0]], ['T(i)', T[1]], ['T(i+1)', T[2]], ['T new', `=${B(r0)}*(${B(r0 + 1)}+${B(r0 + 3)})+(1-2*${B(r0)})*${B(r0 + 2)}`]]), py: `r = ${rr}\nprint(r*(${T[0]} + ${T[2]}) + (1 - 2*r)*${T[1]})` };
+    { id: 'stab', topic: 'ODEs', make(r) {
+      const lam = pick(r, [4, 5, 10, 20]), h = pick(r, [0.05, 0.1, 0.15, 0.25]); const m = 1 - h * lam;
+      return { label: 'Euler stability', q: `y'=-${lam}y\\text{ with Euler, step }h=${h}.\\\\ \\text{Find the multiplier }1-h\\lambda\\text{. Is it stable?}`, answer: m, tol: 1e-9,
+        steps: [`1-h\\lambda=1-(${h})(${lam})=${fe(m, 4)}`, `\\text{safe limit }h<\\frac2\\lambda=${fe(2 / lam, 4)}`, Math.abs(m) < 1 ? `|${fe(m, 4)}|<1\\Rightarrow\\text{stable}${m < 0 ? '\\text{ (flips sign)}' : ''}` : `|${fe(m, 4)}|\\ge1\\Rightarrow\\text{unstable}`],
+        excel: (S, r0) => kv(S, r0, [['λ', lam], ['h', h], ['multiplier', `=1-${B(r0 + 1)}*${B(r0)}`], ['stable?', `=IF(ABS(${B(r0 + 2)})<1,"yes","no")`]]), py: `lam, h = ${lam}, ${h}\nm = 1 - h*lam\nprint(m, "stable" if abs(m) < 1 else "unstable")` };
     } },
-    { id: 'zeta', topic: 'Laplace', make(r) {
-      const m = pick(r, [1, 2, 0.5]), c = ri(r, 1, 8), k = ri(r, 4, 40); const z = c / (2 * Math.sqrt(m * k));
-      return { label: 'damping ratio', q: `${m}y''+${c}y'+${k}y=0.\\ \\text{Find the damping ratio }\\zeta\\text{ and classify.}`, answer: z, tol: 1e-6,
-        steps: [`\\omega_n=\\sqrt{k/m}=${fmt(Math.sqrt(k / m), 6)}`, `\\zeta=\\frac{c}{2\\sqrt{mk}}=${fmt(z, 6)}`, z < 1 ? '\\text{underdamped (complex poles)}' : z > 1 ? '\\text{overdamped}' : '\\text{critically damped}'],
-        excel: (S, r0) => kv(S, r0, [['m', m], ['c', c], ['k', k], ['ζ', `=${B(r0 + 1)}/(2*SQRT(${B(r0)}*${B(r0 + 2)}))`]]), py: `import numpy as np\nprint(${c}/(2*np.sqrt(${m}*${k})), np.roots([${m}, ${c}, ${k}]))` };
+    { id: 'sys', topic: 'Systems / BVP / PDE', make(r) {
+      const k = ri(r, 1, 4), x0 = ri(r, 1, 3), h = pick(r, [0.5, 0.25]); let x = x0, v = 0; const stps = [];
+      for (let i = 1; i <= 2; i++) { const xn = x + h * v, vn = v - h * k * x; stps.push(`\\text{step ${i}: }x=${fe(x)}+${h}(${fe(v)})=${fe(xn)},\\ \\ v=${fe(v)}+${h}(-${k}\\cdot${fe(x)})=${fe(vn)}`); x = xn; v = vn; }
+      return { label: 'spring system, 2 Euler steps', q: `x''+${k === 1 ? '' : k}x=0,\\ x(0)=${x0},\\ x'(0)=0.\\\\ \\text{Write }x'=v,\\ v'=-${k === 1 ? '' : k}x\\text{ and take two Euler steps with }h=${h}.\\\\ x(${2 * h})=?`, answer: x, tol: 1e-9, steps: stps,
+        excel: (S, r0) => { S.hdr(r0, 0, ['t', 'x', 'v']); S.row(r0 + 1, 0, [0, x0, 0]); for (let i = 1; i <= 2; i++) { const R = r0 + 1 + i; S.row(R, 0, [`=A${R}+${h}`, `=B${R}+${h}*C${R}`, `=C${R}-${h}*${k}*B${R}`]); } return r0 + 4; },
+        py: `x, v, h = ${x0}, 0.0, ${h}\nfor i in range(2):\n    x, v = x + h*v, v - h*${k}*x\n    print(x, v)` };
+    } },
+    { id: 'bvp', topic: 'Systems / BVP / PDE', make(r) {
+      const Q = -2 * ri(r, 1, 3), ya = ri(r, 0, 10), yb = ri(r, 0, 10); const L = 4, n = 3; const Bc = (yb - ya - (Q * L * L) / 2) / L; const y = (x) => (Q * x * x) / 2 + Bc * x + ya; const ans = y(2);
+      return { label: 'BVP by finite differences', q: `y''=${Q},\\ y(0)=${ya},\\ y(4)=${yb}.\\\\ \\text{Use 3 inside points }(\\Delta x=1).\\ \\text{Find the middle value }y_2.`, answer: ans, tol: 1e-9,
+        steps: [`\\text{each row: }y_{i-1}-2y_i+y_{i+1}=${Q}`, `-2y_1+y_2=${Q - ya},\\quad y_1-2y_2+y_3=${Q},\\quad y_2-2y_3=${Q - yb}`, `y_1=${fe(y(1))},\\ y_2=${fe(y(2))},\\ y_3=${fe(y(3))}`],
+        excel: (S, r0) => { [[-2, 1, 0, Q - ya], [1, -2, 1, Q], [0, 1, -2, Q - yb]].forEach((row, i) => row.forEach((v, j) => S.at(1 + j, r0 + i, v, { cls: 'input' }))); S.at(0, r0 + 3, 'y1..y3', { cls: 'label' }); for (let i = 0; i < 3; i++) S.at(1 + i, r0 + 3, `=INDEX(MMULT(MINVERSE(B${r0 + 1}:D${r0 + 3}),E${r0 + 1}:E${r0 + 3}),${i + 1},1)`, { cls: 'out' }); return r0 + 4; },
+        py: `import numpy as np\nA = np.array([[-2, 1, 0], [1, -2, 1], [0, 1, -2]], float)\nb = np.array([${Q - ya}, ${Q}, ${Q - yb}], float)\nprint(np.linalg.solve(A, b))` };
+    } },
+    { id: 'heat', topic: 'Systems / BVP / PDE', make(r) {
+      const rr = pick(r, [0.25, 0.5]); const T = [ri(r, 0, 10) * 10, ri(r, 0, 10) * 10, ri(r, 0, 10) * 10]; const v = rr * (T[0] + T[2]) + (1 - 2 * rr) * T[1];
+      return { label: 'heat equation, one step', q: `\\text{Explicit heat method with } r=${rr}:\\\\ T_{left}=${T[0]},\\ T_{old}=${T[1]},\\ T_{right}=${T[2]}.\\ T_{new}=?`, answer: v, tol: 1e-9,
+        steps: [`T_{new}=r(T_{left}+T_{right})+(1-2r)T_{old}`, `=${rr}(${T[0]}+${T[2]})+${1 - 2 * rr}(${T[1]})=${fe(v)}`, rr === 0.5 ? '\\text{with }r=0.5\\text{ this is just the average of the neighbours}' : '\\text{safe, since }r\\le0.5'],
+        excel: (S, r0) => kv(S, r0, [['r', rr], ['T left', T[0]], ['T old', T[1]], ['T right', T[2]], ['T new', `=${B(r0)}*(${B(r0 + 1)}+${B(r0 + 3)})+(1-2*${B(r0)})*${B(r0 + 2)}`]]), py: `r = ${rr}\nprint(r*(${T[0]} + ${T[2]}) + (1 - 2*r)*${T[1]})` };
     } },
     { id: 'fourier', topic: 'Fourier', make(r) {
-      const A = ri(r, 1, 10), n = pick(r, [1, 3, 5, 7]); const bn = (4 * A) / (n * Math.PI);
+      const A = ri(r, 1, 5), n = pick(r, [1, 2, 3, 5]); const bn = n % 2 ? (4 * A) / (n * Math.PI) : 0;
       return { label: 'square-wave Fourier coefficient', q: `\\text{Square wave }\\pm${A},\\ \\text{period }2\\pi\\text{ (odd). Find }b_${n}.`, answer: bn, tol: 1e-6,
-        steps: [`b_n=\\frac{2}{\\pi}\\int_0^{\\pi}${A}\\sin nt\\,dt=\\frac{2\\cdot${A}}{n\\pi}(1-\\cos n\\pi)`, `n=${n}\\text{ odd}\\Rightarrow b_n=\\frac{4\\cdot${A}}{${n}\\pi}=${fmt(bn, 8)}`],
-        excel: (S, r0) => kv(S, r0, [['A', A], ['n', n], ['bn', `=2*${B(r0)}/(${B(r0 + 1)}*PI())*(1-COS(${B(r0 + 1)}*PI()))`]]), py: `import numpy as np\nprint(4*${A}/(${n}*np.pi))` };
+        steps: [`\\text{odd signal}\\Rightarrow\\text{only sine terms}`, `b_n=\\frac{4A}{n\\pi}\\text{ for odd }n,\\ \\ 0\\text{ for even }n`, n % 2 ? `b_${n}=\\frac{4\\cdot${A}}{${n}\\pi}=${fe(bn, 8)}` : `n=${n}\\text{ is even}\\Rightarrow b_${n}=0`],
+        excel: (S, r0) => kv(S, r0, [['A', A], ['n', n], ['bn', `=2*${B(r0)}/(${B(r0 + 1)}*PI())*(1-COS(${B(r0 + 1)}*PI()))`]]), py: `import numpy as np\nn, A = ${n}, ${A}\nprint(2*A/(n*np.pi)*(1 - np.cos(n*np.pi)))` };
+    } },
+    { id: 'bin', topic: 'Fourier', make(r) {
+      const fs = pick(r, [100, 200, 1000]), N0 = pick(r, [50, 100, 200]); const df = fs / N0; const f0 = df * ri(r, 1, Math.floor(N0 / 2) - 1); const k = f0 / df;
+      return { label: 'DFT bar number', q: `\\text{A ${f0} Hz tone is sampled at }f_s=${fs}\\text{ Hz with }N=${N0}.\\\\ \\text{Which bar }k\\text{ shows the peak?}`, answer: k, tol: 0,
+        steps: [`\\Delta f=\\frac{f_s}{N}=\\frac{${fs}}{${N0}}=${fe(df)}\\text{ Hz}`, `${f0}<\\frac{f_s}{2}=${fs / 2}\\text{ Hz, so no aliasing}`, `k=\\frac{${f0}}{${fe(df)}}=${k}`],
+        excel: (S, r0) => kv(S, r0, [['f', f0], ['fs', fs], ['N', N0], ['k', `=${B(r0)}/(${B(r0 + 1)}/${B(r0 + 2)})`]]), py: `f, fs, N = ${f0}, ${fs}, ${N0}\nprint(f/(fs/N))` };
     } },
     { id: 'alias', topic: 'Fourier', make(r) {
-      const fs = pick(r, [500, 1000, 2000, 8000]), f0 = Math.round(fs * (0.55 + r() * 0.8)); const fa = Math.abs(f0 - Math.round(f0 / fs) * fs);
+      const fs = pick(r, [100, 500, 1000]), f0 = Math.round((fs * (55 + ri(r, 0, 40))) / 100); const fa = Math.abs(f0 - Math.round(f0 / fs) * fs);
       return { label: 'aliased frequency', q: `\\text{A ${f0} Hz tone is sampled at } f_s=${fs}\\text{ Hz. At what frequency does it appear?}`, unit: 'Hz', answer: fa, tol: 0,
-        steps: [`f_s/2=${fs / 2}\\text{ Hz} < ${f0}\\text{ Hz}\\Rightarrow\\text{aliasing}`, `f_a=|f-k f_s|,\\ k=\\text{round}(f/f_s)=${Math.round(f0 / fs)}`, `f_a=${fa}\\text{ Hz}`],
+        steps: [`\\frac{f_s}{2}=${fs / 2}\\text{ Hz} < ${f0}\\text{ Hz}\\Rightarrow\\text{aliasing}`, `f_{fake}=|f-f_s|=|${f0}-${fs}|=${fa}\\text{ Hz}`],
         excel: (S, r0) => kv(S, r0, [['f', f0], ['fs', fs], ['alias', `=ABS(${B(r0)}-ROUND(${B(r0)}/${B(r0 + 1)},0)*${B(r0 + 1)})`]]), py: `f, fs = ${f0}, ${fs}\nprint(abs(f - round(f/fs)*fs))` };
     } },
   ];
 
+  NM.reviewGens = { PRELIM, MIDTERM, FINAL };
   function mkReview(gens, title) {
     return { id: 'review', title: 'Exam Review Workbench', short: 'Review', blurb: 'Randomized board problems with step-by-step reveal, answer checking, timer and an Excel/Python answer key.',
       defaults: { seed: 2026, count: 8, topics: [] },
@@ -267,9 +367,9 @@
     python: (p) => notebook(p).cells.filter((c) => c.cell_type === 'code').map((c) => c.source.join('')).join('\n\n# ----------------------------------------------\n') };
 
   NM.addWeek({ week: 5, exam: true, clo: 'CLO 1, 2', title: 'Prelim Review & Exam Workbench', outcome: 'Preliminary Examination — error analysis, bracketing & open methods, matrix algebra and direct methods.', lab: 'Prelim Laboratory Examination (hands-on programming)',
-    lessons: [mkReview(PRELIM, 'Prelim review (Weeks 1–4)'), mapLesson('Prelim', 'Everything covered by the Prelim, with links back to each lesson.', [['Week 1 — Errors', ['true/approx/relative error, sig figs', 'IEEE 754, machine ε, cancellation', 'Taylor series & truncation error', 'error propagation, convergence order']], ['Weeks 2–3 — Roots', ['incremental search, bisection (iteration count)', 'false position & modified', 'fixed-point, Newton–Raphson, secant', 'polynomial roots, Newton for systems']], ['Week 4 — Linear systems', ['determinant, inverse, rank, Cramer', 'Gaussian elimination with pivoting, Gauss–Jordan', 'LU (Doolittle/Crout), Cholesky', 'norms, condition number']]])] });
+    lessons: [mkReview(PRELIM, 'Prelim review (Weeks 1–4)'), mapLesson('Prelim', 'Everything covered by the Prelim, with links back to each lesson.', [['Week 1 — Errors', ['true / approximate / relative error, significant figures', 'round-off error: how computers store numbers, cancellation', 'truncation error: Taylor & Maclaurin series', 'how errors grow (error propagation)']], ['Week 2 — Bracketing methods', ['graphical & incremental search', 'bisection (and how many iterations you need)', 'false position']], ['Week 3 — Open methods', ['fixed-point iteration', 'Newton–Raphson', 'secant']], ['Week 4 — Linear systems', ['matrix algebra: determinant, inverse, Cramer’s rule', 'Gaussian elimination with partial pivoting', 'LU (Doolittle) and Cholesky decomposition', 'norms and condition number']]])] });
   NM.addWeek({ week: 9, exam: true, clo: 'CLO 2, 3', title: 'Midterm Review & Exam Workbench', outcome: 'Midterm Examination — iterative solvers, eigenvalues, curve fitting & interpolation, numerical differentiation & integration.', lab: 'Midterm Laboratory Examination',
-    lessons: [mkReview(MIDTERM, 'Midterm review (Weeks 6–8)'), mapLesson('Midterm', 'Everything covered by the Midterm.', [['Week 6', ['Jacobi, Gauss–Seidel, SOR, diagonal dominance', 'eigenvalues, power & inverse power', 'vibration modes, stability']], ['Week 7', ['least squares, r², linearization', 'polynomial & multiple regression', 'Newton & Lagrange interpolation, splines']], ['Week 8', ['finite differences, Richardson', 'rectangle, trapezoid, Simpson rules', 'Romberg, Gauss–Legendre, tabulated data']]])] });
-  NM.addWeek({ week: 14, exam: true, clo: 'CLO 4', title: 'Final Review & Project Showcase', outcome: 'Final Examination — Laplace transform, numerical ODEs, BVPs & heat equation, Fourier series & transforms; project presentation & defense.', lab: 'Final Laboratory Examination; Numerical Modeling Project Presentation and Defense',
-    lessons: [mkReview(FINAL, 'Final review (Weeks 10–13)'), project] });
+    lessons: [mkReview(MIDTERM, 'Midterm review (Weeks 6–8)'), mapLesson('Midterm', 'Everything covered by the Midterm.', [['Week 6', ['Gauss–Jacobi and Gauss–Seidel, diagonal dominance', 'eigenvalues of a 2×2 by hand', 'power method for the biggest eigenvalue']], ['Week 7', ['best-fit line by least squares, r²; curved data with ln y', 'multiple regression (normal equations)', 'Newton & Lagrange interpolation, linear & cubic splines']], ['Week 8', ['forward, backward and central differences', 'LRAM, RRAM, MRAM, trapezoid and Simpson — which is most accurate', 'integrating measured data with trapezoids']]])] });
+  NM.addWeek({ week: 14, exam: true, clo: 'CLO 4', title: 'Final Review & Project Showcase', outcome: 'Final Examination — Laplace transform, numerical ODEs (Euler to RK4), systems, BVPs & the heat equation, Fourier series & the DFT; project presentation & defense.', lab: 'Final Laboratory Examination; Numerical Modeling Project Presentation and Defense',
+    lessons: [mkReview(FINAL, 'Final review (Weeks 10–13)'), mapLesson('Final', 'Everything covered by the Final.', [['Week 10 — Laplace transform', ['the Laplace table and the two shift rules', 'solving ODEs: transform, solve for Y(s), partial fractions, back to time', 'poles: smooth vs ringing; unit step, impulse and convolution']], ['Week 11 — One-step ODE methods', ['Euler, Heun, Midpoint and RK4 — which is most accurate', 'step size: halving h and the error', 'stability: Euler multiplier 1 − hλ, safe step h < 2/λ']], ['Week 12 — Systems, BVPs, heat', ['second-order ODE → two first-order equations (springs, RLC)', 'boundary value problems: shooting and finite differences', 'heat equation, explicit method, r ≤ ½']], ['Week 13 — Fourier', ['Fourier series: aₙ, bₙ, symmetry shortcuts', 'DFT/FFT: bar spacing fs/N, bar number, Nyquist limit fs/2', 'aliasing and simple filtering']]]), project] });
 })();
