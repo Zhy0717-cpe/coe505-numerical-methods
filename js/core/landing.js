@@ -26,7 +26,7 @@
     ['Do I still need Microsoft Excel?', 'No. Every Solve Together and Your Turn slide has a workbook that works like Excel: formulas, fill handle, charts and full screen. You can still copy a sheet into real Excel if you like.'],
     ['Where is my seatwork saved?', 'Your Turn worksheets and your own workbook (the Excel button at the top) are saved in this browser, on this device.'],
     ['Can I use it on my phone?', 'Yes. Every page fits a phone screen, so you can review the lectures and redo the examples anywhere.'],
-    ['What are Weeks 5, 9 and 14?', 'Review workbenches for the prelim, midterm and final: random practice problems with step-by-step answers and a worksheet.'],
+    ['What are Weeks 5, 9 and 14?', 'Exam review weeks. Week 5 is the Prelim Summative Quiz with every answer explained. Weeks 9 and 14 are review workbenches with practice problems and step-by-step answers.'],
   ];
   // bisection on f(x) = x³ − x − 2 over [1, 2]
   const BIS = [[1, 2, 1.5, -0.125], [1.5, 2, 1.75, 1.609], [1.5, 1.75, 1.625, 0.666], [1.5, 1.625, 1.5625, 0.252], [1.5, 1.5625, 1.53125, 0.0591]];
@@ -171,7 +171,7 @@
         <div class="lp-cta lp-rise" style=${{ '--d': '680ms' }}><button class="btn btn-primary lp-big" onClick=${() => openWeek(first)}>Start Week ${first} <span class="lp-arr">→</span></button><button class="btn lp-big" onClick=${openSyllabus}>Browse the syllabus</button></div>
         <p class="lp-note lp-rise" style=${{ '--d': '750ms' }}>Works offline · nothing to install · phone and projector</p>
         <div class="lp-tools lp-rise" style=${{ '--d': '800ms' }}><span>Tools inside</span>
-          <button onClick=${openExcel}><${Ico} k="xl" /> Excel workbook</button><button onClick=${() => openWeek(2)}><${Ico} k="graph" /> Animations</button><button onClick=${() => openWeek(5)}><${Ico} k="exam" /> Exam workbench</button></div>
+          <button onClick=${openExcel}><${Ico} k="xl" /> Excel workbook</button><button onClick=${() => openWeek(2)}><${Ico} k="graph" /> Animations</button><button onClick=${() => openWeek(5)}><${Ico} k="exam" /> Prelim quiz</button></div>
       </section>
 
       <section class="lp-show lp-reveal" aria-label="The tools">
@@ -225,7 +225,7 @@
         <div class="lp-foot-brand"><span class="lp-foot-mark"><${NM.LogoMark} /></span><div><b>${META.title}</b><p>${META.code} · ${META.program}<br />${META.college}, ${META.institution}</p></div></div>
         <nav>
           <div><h4>Course</h4><button onClick=${openSyllabus}>Syllabus</button><button onClick=${() => openWeek(first)}>Week ${first}</button><button onClick=${() => openWeek(10)}>Week 10 · Laplace</button></div>
-          <div><h4>Tools</h4><button onClick=${openExcel}>Excel workbook</button><button onClick=${() => openWeek(2)}>Animations</button><button onClick=${() => openWeek(5)}>Exam workbench</button></div>
+          <div><h4>Tools</h4><button onClick=${openExcel}>Excel workbook</button><button onClick=${() => openWeek(2)}>Animations</button><button onClick=${() => openWeek(5)}>Prelim quiz review</button></div>
           <div><h4>Reviews</h4><button onClick=${() => openWeek(5)}>Prelim · Week 5</button><button onClick=${() => openWeek(9)}>Midterm · Week 9</button><button onClick=${() => openWeek(14)}>Final · Week 14</button></div>
         </nav>
         <div class="lp-foot-base"><span>${META.instructor}</span><span class="mono">${META.code} · ${META.institution}</span></div>

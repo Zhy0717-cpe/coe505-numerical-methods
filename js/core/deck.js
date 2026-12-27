@@ -115,7 +115,7 @@
     2: 'Find where a function equals zero by trapping the answer: halve the interval, or cut where a straight line crosses zero.',
     3: 'Faster root finding from a single guess: fixed-point iteration, Newton–Raphson and the secant method.',
     4: 'Write circuit equations as matrices and solve them with elimination and LU.',
-    5: 'Review weeks 1–4 with practice problems and step-by-step solutions.',
+    5: 'The Prelim Summative Quiz with answers: 10 multiple-choice items and 8 spreadsheet problems, solved step by step.',
     6: 'Solve equations by guessing and improving (Gauss–Jacobi, Gauss–Seidel), and find eigenvalues with the power method.',
     7: 'Draw the best line through noisy data, and fill in values between table points.',
     8: 'Slopes from nearby points, and areas with LRAM, RRAM, MRAM, trapezoid and Simpson — which is most accurate?',
@@ -312,5 +312,5 @@
 
 
 
-  NM.deck = { Syllabus, WeekOverview, ConceptSlide, WatchSlide, MethodSlide, SolveSlide, SeatSlide, ToolSlide, Drawer, Md };
+  NM.deck = { useBuild, Timer, Syllabus, WeekOverview, ConceptSlide, WatchSlide, MethodSlide, SolveSlide, SeatSlide, ToolSlide, Drawer, Md };
 })();
