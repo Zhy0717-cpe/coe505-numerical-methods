@@ -127,19 +127,21 @@
     14: 'Review weeks 10–13 and build your team\u2019s numerical modeling project.',
   };
   function Syllabus({ weeks, open }) {
-    const terms = [['Prelim', [1, 2, 3, 4, 5]], ['Midterm', [6, 7, 8, 9]], ['Finals', [10, 11, 12, 13, 14]]];
-    return html`<div class="page page-wide">
-      <div class="hero hero-split"><div><div class="eyebrow">LPU Davao · College of Engineering and Aviation · Computer Engineering</div>
-        <h1>Numerical Methods</h1>
-        <p class="lede">COE505 Numerical Methods Lecture · COE506 Numerical Methods Laboratory. Choose a week to open its lecture deck.</p></div>
-        <div class="clo-legend">${[['CLO 1', 'Errors & nonlinear equations'], ['CLO 2', 'Linear systems & eigenvalues'], ['CLO 3', 'Fitting, differentiation & integration'], ['CLO 4', 'Laplace, ODE/PDE & Fourier']].map(([a, b]) => html`<span key=${a}><b class="badge">${a}</b>${b}</span>`)}</div></div>
-      ${terms.map(([name, ws]) => html`<section key=${name} class="term"><div class="term-h">${name}</div><div class="wk-grid">
-        ${ws.map((n) => { const w = weeks.find((x) => x.week === n); if (!w) return null; return html`<button key=${n} class=${'wk-card ' + (w.exam ? 'wk-exam' : '')} onClick=${() => open(n)}>
-          <div class="wk-top"><span class="wk-num">Week ${String(n).padStart(2, '0')}</span><span class=${'badge ' + (w.exam ? 'badge-gold' : '')}>${w.clo}</span></div>
-          <div class="wk-title">${w.title}</div>
-          <div class="wk-desc">${WEEK_DESC[n] || ''}</div>
-          <div class="wk-meta">${w.lessons.length} ${w.exam ? 'activities' : 'topics'}</div>
-          ${MILESTONES[n] ? html`<div class="wk-ms">${MILESTONES[n].map((m) => html`<span key=${m}>${m}</span>`)}</div>` : null}</button>`; })}</div></section>`)}
+    const terms = [['Prelim', [1, 2, 3, 4, 5]], ['Midterm', [6, 7, 8, 9]], ['Final', [10, 11, 12, 13, 14]]];
+    const CLO = [['1', 'Errors & nonlinear equations'], ['2', 'Linear systems & eigenvalues'], ['3', 'Fitting, differentiation & integration'], ['4', 'Laplace, ODEs & Fourier']];
+    return html`<div class="page syl">
+      <div class="eyebrow syl-eyebrow">LPU Davao · College of Engineering and Aviation · Computer Engineering</div>
+      <div class="hero-split"><div>
+        <h1 class="slide-title">Numerical Methods</h1>
+        <p class="lede">COE505 · COE506. From rounding errors to Fourier series. Each week builds on the one before — choose a week to open its lecture.</p></div>
+        <div class="clo-legend">${CLO.map(([n, t]) => html`<span key=${n}><span class="clo">CLO ${n}</span> ${t}</span>`)}</div></div>
+      ${terms.map(([name, ws]) => html`<section key=${name}><div class="term-h">${name}</div><div class="wk-grid">
+        ${ws.map((n) => { const w = weeks.find((x) => x.week === n); if (!w) return null; return html`<button key=${n} class=${'card wk-card ready' + (w.exam ? ' exam-ready' : '')} onClick=${() => open(n)}>
+          <span class="wk-top"><span class="mono wk-num">Week ${String(n).padStart(2, '0')}</span><span class="clo">${w.clo}</span></span>
+          <span class="wk-title">${w.title}</span>
+          <span class="wk-desc">${WEEK_DESC[n] || ''}</span>
+          <span class="wk-meta">${w.exam ? 'Review workbench' : w.lessons.length + ' topics'}</span>
+          ${MILESTONES[n] ? html`<span class="wk-ms">${MILESTONES[n].map((m) => html`<span key=${m}>${m}</span>`)}</span>` : null}</button>`; })}</div></section>`)}
     </div>`;
   }
 
