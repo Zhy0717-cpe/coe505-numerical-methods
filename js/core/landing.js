@@ -11,9 +11,9 @@
     title: 'Numerical Methods', code: 'COE505 · COE506', institution: 'LPU Davao', college: 'College of Engineering and Aviation',
     program: 'Computer Engineering Program', instructor: 'Engr. Godofredo L. Jipus Jr.',
   };
-  const LINE1 = 'Close enough';
-  const WORDS = [['is', false], ['an', false], ['exact', true], ['science', true]];
-  const H1_LABEL = 'Close enough is an exact science.';
+  const LINE1 = 'When exact is impossible,';
+  const WORDS = [['get', false], ['close', true], ['enough', true]];
+  const H1_LABEL = 'When exact is impossible, get close enough.';
   const EXAMS = new Set([5, 9, 14]);
   const TERMS = [
     { term: 'Prelim', tone: 'blue', from: 1, to: 5, topic: 'Errors, roots and matrices', blurb: 'How computers round and cut numbers, three ways to find where f(x) = 0, and solving circuits with matrices.' },
@@ -167,7 +167,7 @@
           <span class="lp-w lp-w1" aria-hidden="true">${LINE1}</span><br />
           ${WORDS.map(([w, metal], i) => html`<span key=${w} aria-hidden="true"><span class=${'lp-w lp-stair' + (metal ? ' lp-metal' : '')} style=${{ '--i': i }}>${w}</span>${i < WORDS.length - 1 ? ' ' : ''}</span>`)}<span class="lp-w lp-dot" aria-hidden="true">.</span>
         </h1>
-        <p class="lp-sub lp-rise" style=${{ '--d': '600ms' }}>A computer almost never gets the exact answer. In 14 weeks you learn to get close enough, know how close you are, and when to stop: from errors and roots to ODEs and Fourier.</p>
+        <p class="lp-sub lp-rise" style=${{ '--d': '600ms' }}>A computer almost never gets the exact answer. In 14 weeks you learn how close you are, how fast you get closer, and when to stop: from errors and roots to ODEs and Fourier.</p>
         <div class="lp-cta lp-rise" style=${{ '--d': '680ms' }}><button class="btn btn-primary lp-big" onClick=${() => openWeek(first)}>Start Week ${first} <span class="lp-arr">→</span></button><button class="btn lp-big" onClick=${openSyllabus}>Browse the syllabus</button></div>
         <p class="lp-note lp-rise" style=${{ '--d': '750ms' }}>Works offline · nothing to install · phone and projector</p>
         <div class="lp-tools lp-rise" style=${{ '--d': '800ms' }}><span>Tools inside</span>
