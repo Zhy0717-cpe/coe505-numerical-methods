@@ -11,9 +11,10 @@
   <link rel="stylesheet" href="css/app.css" />
   <link rel="stylesheet" href="css/cpe.css" />
   <link rel="stylesheet" href="css/excel.css" />
+  <link rel="stylesheet" href="css/landing.css" />
   <script>
     // theme before first paint
-    try { var s = JSON.parse(localStorage.getItem('nm-hub2') || '{}'); var h = new URLSearchParams(location.hash.slice(1)); document.documentElement.dataset.theme = h.get('t') || s.theme || 'dark'; } catch (e) { document.documentElement.dataset.theme = 'dark'; }
+    try { var s = JSON.parse(localStorage.getItem('nm-hub3') || '{}'); var h = new URLSearchParams(location.hash.slice(1)); document.documentElement.dataset.theme = h.get('t') || s.theme || 'dark'; } catch (e) { document.documentElement.dataset.theme = 'dark'; }
   </script>
 </head>
 <body>
@@ -32,6 +33,7 @@
   <script src="js/core/excel.js"></script>
   <script src="js/core/views.js"></script>
   <script src="js/core/deck.js"></script>
+  <script src="js/core/landing.js"></script>
   <script>window.NM.weeks = []; window.NM.addWeek = function (w) { window.NM.weeks.push(w); };</script>
 
   <!-- 14-week curriculum -->

@@ -162,3 +162,5 @@ p.md strong, .md strong { color: var(--accent-text); }
 
 /* small screens */
 @media (max-width: 700px) { .bar-nav { padding: .2rem; } .bar-nav .btn { padding: .3rem .55rem; } }
+
+@media (max-width: 700px) { .brand-txt { display: none !important; } .bar-nav .btn { padding: .3rem .6rem; } }

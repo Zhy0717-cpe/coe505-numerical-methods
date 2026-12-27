@@ -11,7 +11,7 @@
   const html = NM.html;
   const D = NM.deck; const { defaultsOf } = NM.deckUtil;
 
-  const store = { get() { try { return JSON.parse(localStorage.getItem('nm-hub2') || '{}'); } catch (e) { return {}; } }, set(v) { try { localStorage.setItem('nm-hub2', JSON.stringify(v)); } catch (e) { /* ignore */ } } };
+  const store = { get() { try { return JSON.parse(localStorage.getItem('nm-hub3') || '{}'); } catch (e) { return {}; } }, set(v) { try { localStorage.setItem('nm-hub3', JSON.stringify(v)); } catch (e) { /* ignore */ } } };
 
   class Boundary extends Component {
     constructor(p) { super(p); this.state = { err: null }; }
@@ -92,7 +92,7 @@
 
     let body;
     const nTopics = weeks.reduce((a, w) => a + w.lessons.filter((l) => NM.content[l.id]).length, 0);
-    if (!week && route.page !== 'syllabus') body = html`<${D.Landing} weeks=${weeks} stats=${[[weeks.length, 'weeks'], [nTopics, 'topics'], ['Excel + Python', 'built in']]} openSyllabus=${() => go(0, 0)} openWeek=${(n) => go(n, 0)} />`;
+    if (!week && route.page !== 'syllabus') body = html`<${NM.Landing} weeks=${weeks} openExcel=${() => setXlOpen(true)} openSyllabus=${() => go(0, 0)} openWeek=${(n) => go(n, 0)} />`;
     else if (!week) body = html`<${D.Syllabus} weeks=${weeks} open=${(n) => go(n, 0)} />`;
     else if (slide.type === 'overview') body = html`<${D.WeekOverview} week=${week} goTopic=${(i) => go(week.week, deck.findIndex((s) => s.li === i))} />`;
     else if (slide.type === 'tool') body = html`<${D.ToolSlide} les=${les} params=${params} set=${set} pkey=${pkey} />`;
