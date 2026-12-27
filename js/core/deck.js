@@ -251,6 +251,19 @@
   // =====================================================================
   // Stage 5 — your turn
   // =====================================================================
+  // A student's starting sheet: the labels, headers and given values of the answer key, with every formula left blank.
+  function templateOf(base, title) {
+    const cells = {};
+    for (const [a, cl] of Object.entries(base.cells || {})) {
+      const raw = String(cl.raw ?? '');
+      if (raw[0] === '=') { if (cl.cls === 'out' || cl.cls === 'key') cells[a] = { raw: '', cls: cl.cls }; continue; }
+      cells[a] = { ...cl };
+    }
+    if (cells.A1 && cells.A1.cls === 'title') cells.A1 = { ...cells.A1, raw: title };
+    return { cells, nR: base.nR, nC: base.nC, colW: base.colW || {}, notes: ['Type the formulas yourself: start with =, click cells to use them, then drag the small square to copy a formula down.'] };
+  }
+  NM.templateOf = templateOf;
+
   function SeatSlide({ les, c }) {
     const p = useMemo(() => ({ ...presetParams(les, c.seat.preset), ...(c.seat.params || {}) }), [les.id]); const pkey = JSON.stringify(p);
     const steps = useMemo(() => { try { return c.walk(p); } catch (e) { return []; } }, [les.id]);
@@ -258,15 +271,26 @@
     useBuild({ next: () => { if (!ans) { setAns(true); return true; } return false; }, prev: () => { if (ans) { setAns(false); return true; } return false; } }, [ans]);
     const final = steps[steps.length - 1];
     const finalTxt = final ? String(final.h).replace(/^\s*(\*\*)?Answer:?(\*\*)?\s*/i, '') : '';
+    const key = useMemo(() => { try { return les.sheet(p); } catch (e) { return null; } }, [les.id]);
+    const sheets = useMemo(() => {
+      const out = [];
+      if (key) out.push({ key: 'work', name: 'My work', base: templateOf(key, 'Your turn — ' + (les.short || les.title)), persist: true });
+      else out.push({ key: 'work', name: 'My work', base: null, persist: true });
+      if (ans && key) out.push({ key: 'ans', name: 'Answer key', base: key });
+      return out;
+    }, [key, ans]);
     return html`<div class=${'page seat-page' + (ans ? ' is-ans' : '')}>
       <div class="seat-head"><div class="eyebrow">Your turn · seatwork</div><${Timer} /></div>
       <div class="seat-split">
         <div class="seat-l"><div class="seat-card seat-given-only"><div class="seat-given"><span class="label">Given problem</span><${Problem} c=${c} p=${p} /></div></div></div>
         ${ans && final ? html`<section class="ans-card"><div class="ans-h"><span class="ans-tag">✓ Final answer</span><button class="btn btn-ghost" onClick=${() => setAns(false)}>Hide</button></div>
             <div class="ans-body"><${Md} s=${finalTxt} block />${final.m ? html`<${Tex} block tex=${final.m} />` : null}</div></section>`
-          : html`<button class="ans-reveal" onClick=${() => setAns(true)}><span class="ans-q">?</span><span class="ans-rt">Show the final answer</span><span class="ans-rs">and the iteration table · press <kbd>→</kbd></span></button>`}
+          : html`<button class="ans-reveal" onClick=${() => setAns(true)}><span class="ans-q">?</span><span class="ans-rt">Show the final answer</span><span class="ans-rs">and the answer-key sheet · press <kbd>→</kbd></span></button>`}
       </div>
-      ${ans ? html`<section class="ans-table"><${SheetView} key=${'seat' + les.id} lesson=${les} params=${p} pkey=${pkey} simple clean lead=${html`<div class="label">Iteration table</div>`} /></section>` : null}
+      <section class="ans-table seat-xl">
+        <${NM.Excel} key=${'seat' + les.id} sheets=${sheets} focusKey=${ans ? 'ans' : 'work'} storageKey=${'seat:' + les.id} fileName=${'Your-Turn-' + (les.short || les.title).replace(/[^\w]+/g, '-')} simple
+          lead=${html`<div class="label">Worksheet — solve it here${ans ? ', then compare with the Answer key tab' : ''}</div>`} />
+      </section>
     </div>`;
   }
 
@@ -345,7 +369,7 @@
     </div>`;
   }
   function Landing({ weeks, stats, openSyllabus, openWeek }) {
-    const flow = [['bulb', 'Concept', 'An everyday example first, then the idea in plain words.'], ['play', 'Watch it work', 'An animation that explains every step as you click.'], ['list', 'Method & examples', 'Short steps and worked examples, easiest first.'], ['grid', 'Solve together', 'An Excel-style sheet revealed row by row on the projector.'], ['pen', 'Your turn', 'Seatwork with a timer, hints, answers and Python checks.']];
+    const flow = [['bulb', 'Concept', 'An everyday example first, then the idea in plain words.'], ['play', 'Watch it work', 'An animation that explains every step as you click.'], ['list', 'Method & examples', 'Short steps and worked examples, easiest first.'], ['grid', 'Solve together', 'A real Excel-style workbook, revealed row by row on the projector.'], ['pen', 'Your turn', 'Seatwork with a timer and a worksheet to type your own formulas.']];
     const clos = [['CLO 1', 'Errors & roots of equations', 'How computers approximate, and how to find where f(x) = 0.', 1], ['CLO 2', 'Linear systems & eigenvalues', 'Solve circuits with matrices, iterations and eigenvalues.', 4], ['CLO 3', 'Curve fitting & calculus', 'Fit sensor data, interpolate, differentiate and integrate.', 7], ['CLO 4', 'Laplace, ODEs & Fourier', 'Simulate circuits over time and see signals as frequencies.', 10]];
     const SECS = ['Welcome', 'Lesson flow', 'Outcomes', 'Clicker'];
     const rootRef = useRef(null); const [act, setAct] = useState(0);
@@ -360,11 +384,13 @@
     return html`<div class="landing" ref=${rootRef}>
       <nav class="l-dots" aria-label="Page sections">${SECS.map((n, i) => html`<button key=${n} class=${i === act ? 'on' : ''} onClick=${() => jump(i)} aria-label=${n} aria-current=${i === act ? 'true' : undefined}><i></i><span>${n}</span></button>`)}</nav>
       <section class="l-hero l-snap">
+        <div class="l-glow" aria-hidden="true"></div>
         <div class="l-hero-txt">
           <div class="l-eyebrow"><span class="neu-dot"></span>COE505 · COE506 · LPU Davao</div>
-          <h1>Numerical methods,<br /><span>one step at a time.</span></h1>
-          <p class="l-lede">A soft, simple lecture deck for Computer Engineering. Every topic starts with an everyday example, then animates the method step by step, with an explanation at every click.</p>
+          <h1>Numerical methods,<br /><span>one step at a time</span><em>.</em></h1>
+          <p class="l-lede">A simple lecture deck for Computer Engineering. Every topic starts with an everyday example, then animates the method step by step, with an explanation at every click. An Excel workbook is built in, so there is no separate file to open.</p>
           <div class="l-cta"><button class="neu-btn neu-primary" onClick=${() => openWeek(1)}>Start Week 1 <span class="arr">→</span></button><button class="neu-btn" onClick=${openSyllabus}>Browse the syllabus</button></div>
+          <p class="l-tools"><span>Tools inside</span><b>▦ Excel workbook</b><b>⌘ Python lab</b><b>◐ Light / dark</b></p>
         </div>
         <${HeroArt} />
       </section>

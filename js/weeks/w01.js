@@ -89,7 +89,7 @@
       S.row(r, 0, [k, '=' + F.xl.replace(/\{r\}/g, rr), `=B${rr}/FACT(A${rr})*IF(A${rr}=0,1,($B$3-$B$4)^A${rr})`, k === 0 ? `=C${rr}` : `=D${rr - 1}+C${rr}`, `=ABS(($B$7-D${rr})/$B$7)*100`, k === 0 ? '' : `=IF(ABS(C${rr})<=1E-12*ABS(D${rr}),"",ABS((D${rr}-D${rr - 1})/D${rr})*100)`, k === 0 ? '' : `=IF(F${rr}="","zero term — skip",IF(F${rr}<$B$6,"✔ stop",""))`]);
     }
     S.stopAt(6, R + 1, R + 1 + p.n);
-    S.note('Change x, a or the number of significant figures (yellow) — every term, sum and error recalculates.');
+    S.note('Change x, a or the number of significant figures (orange input cells) — every term, sum and error recalculates.');
     S.note('Column B uses the closed-form nth derivative of f at a; column C is f⁽ⁿ⁾(a)/n!·(x−a)ⁿ.');
     return S.build();
   }

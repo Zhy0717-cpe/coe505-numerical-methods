@@ -73,7 +73,7 @@
     S.hdr(9, 9, ['t', `S_N(t)`]);
     for (let k = 0; k <= 40; k++) { const r = 11 + k; S.row(r - 1, 9, [`=-$B$3+${k}*2*$B$3/40`, `=$F$11/2+SUMPRODUCT(($E$12:$E$26<=$B$8)*($F$12:$F$26*COS(2*PI()*$E$12:$E$26*J${r}/$B$3)+$G$12:$G$26*SIN(2*PI()*$E$12:$E$26*J${r}/$B$3)))`]); }
     S.note('Each coefficient is an average of f(t)·cos or f(t)·sin over one period, done with SUMPRODUCT over 64 samples.');
-    S.note('Change N (yellow) to add harmonics to the partial sum in columns J:K and chart it.');
+    S.note('Change N (orange input cell) to add harmonics to the partial sum in columns J:K and chart it.');
     return S.build();
   }
   function seriesPy(p) {

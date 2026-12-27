@@ -27,117 +27,13 @@
   // =====================================================================
   // Excel-style spreadsheet
   // =====================================================================
-  const ZOOMS = [0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.25, 1.4, 1.6, 1.8, 2];
-  const loadZoom = () => { try { const v = +localStorage.getItem('nm-xzoom'); return ZOOMS.includes(v) ? v : 1; } catch (e) { return 1; } };
-  function SheetView({ lesson, params, pkey, hidden, compact, simple, lead, clean }) {
-    const [zoom, setZoomS] = useState(loadZoom);
-    const setZoom = (dir) => setZoomS((z) => { const i = ZOOMS.indexOf(z); const nz = dir === 0 ? 1 : ZOOMS[Math.max(0, Math.min(ZOOMS.length - 1, i + dir))]; try { localStorage.setItem('nm-xzoom', nz); } catch (e) {} return nz; });
-    const wheelRef = useRef(); wheelRef.current = setZoom;
+  // Every sheet in the app is shown in the Excel look-alike workbook (excel.js).
+  function SheetView({ lesson, params, pkey, hidden, simple, lead, clean, name, extraSheets, storageKey, className }) {
     const base = useMemo(() => { try { return lesson.sheet(params); } catch (e) { console.error(e); return { cells: { A1: { raw: 'Sheet builder error: ' + e.message } }, nR: 4, nC: 4, notes: [], colW: {} }; } }, [lesson, pkey]);
-    const [edits, setEdits] = useState({});
-    const [showF, setShowF] = useState(false);
-    const firstInput = useMemo(() => Object.keys(base.cells).find((a) => base.cells[a].cls === 'input') || 'A1', [base]);
-    const [sel, setSel] = useState(firstInput);
-    const [bar, setBar] = useState('');
-    const [toast, say] = useToast();
-    const gridRef = useRef(); const barRef = useRef();
-    useEffect(() => { setEdits({}); setSel(firstInput); }, [base]);
-    useEffect(() => { const el = gridRef.current; if (!el) return; let t = 0; const f = (e) => { if (!(e.ctrlKey || e.metaKey)) return; e.preventDefault(); const now = Date.now(); if (now - t < 120) return; t = now; wheelRef.current(e.deltaY < 0 ? 1 : -1); }; el.addEventListener('wheel', f, { passive: false }); return () => el.removeEventListener('wheel', f); }, []);
-    const cells = useMemo(() => {
-      const c = { ...base.cells };
-      for (const [a, raw] of Object.entries(edits)) c[a] = { ...(c[a] || {}), raw, edited: true };
-      return c;
-    }, [base, edits]);
-    const sheet = { ...base, cells };
-    const ev = useMemo(() => makeEvaluator(cells), [cells]);
-    const cut = useMemo(() => NM.Sheet.cutRows(sheet, ev), [ev]);
-    const selHidden = hidden && parseAddr(sel) && hidden.has(parseAddr(sel).r) && cells[sel] && cells[sel].cls !== 'input' && String(cells[sel].raw)[0] === '=';
-    useEffect(() => { setBar(cells[sel] && !selHidden ? cells[sel].raw : ''); }, [sel, cells, selHidden]);
-
-    const prec = useMemo(() => {
-      const raw = cells[sel] && cells[sel].raw; if (!raw || raw[0] !== '=') return [];
-      return refsOf(raw).map((r, i) => ({ ...r, color: PREC_COLORS[i % PREC_COLORS.length] }));
-    }, [sel, cells]);
-    const precAt = (c, r) => prec.find((p) => c >= p.c1 && c <= p.c2 && r >= p.r1 && r <= p.r2);
-
-    const commit = (a, raw) => { setEdits((e) => ({ ...e, [a]: raw })); };
-    const selP = parseAddr(sel) || { c: 0, r: 0 };
-    const move = (dc, dr) => { const c = Math.max(0, Math.min(base.nC - 1, selP.c + dc)), r = Math.max(0, Math.min(base.nR - 1, selP.r + dr)); setSel(addr(c, r)); };
-    const onKey = (e) => {
-      if (e.target !== gridRef.current) return;
-      const k = e.key;
-      if (k === 'ArrowUp') { move(0, -1); e.preventDefault(); } else if (k === 'ArrowDown') { move(0, 1); e.preventDefault(); }
-      else if (k === 'ArrowLeft') { move(-1, 0); e.preventDefault(); } else if (k === 'ArrowRight' || k === 'Tab') { move(1, 0); e.preventDefault(); }
-      else if (k === 'Enter' || k === 'F2') { barRef.current && barRef.current.focus(); e.preventDefault(); }
-      else if (k === 'Delete' || k === 'Backspace') { commit(sel, ''); e.preventDefault(); }
-      else if (k.length === 1 && !e.metaKey && !e.ctrlKey) { setBar(k); barRef.current && barRef.current.focus(); e.preventDefault(); }
-      e.stopPropagation();
-    };
-
-    // column widths (in ch)
-    const widths = useMemo(() => {
-      const w = Array(base.nC).fill(7);
-      for (const [a, cell] of Object.entries(cells)) {
-        const p = parseAddr(a); if (!p || p.c >= base.nC) continue;
-        const s = showF ? cell.raw : fmtCell(ev.value(a), cell.dp);
-        const span = cell.cls === 'title' || cell.cls === 'note' ? 0 : String(s).length;
-        w[p.c] = Math.max(w[p.c], Math.min(cell.cls === 'label' || cell.cls === 'hdr' ? 18 : showF ? 36 : 24, span + 2));
-      }
-      Object.entries(base.colW || {}).forEach(([c, v]) => (w[+c] = v));
-      return w;
-    }, [cells, showF, base]);
-
-    const rows = [];
-    for (let r = 0; r < base.nR; r++) {
-      if (cut.has(r)) continue;
-      const tds = [];
-      for (let c = 0; c < base.nC; c++) {
-        const a = addr(c, r), cell0 = cells[a]; const hid = hidden && hidden.has(r) && cell0 && cell0.cls !== 'input' && cell0.raw && cell0.raw[0] === '=';
-        if (hid) { tds.push(html`<td key=${a} class="xc x-hidden" onMouseDown=${() => setSel(a)}></td>`); continue; }
-        const cell = cell0; const v = cell ? ev.value(a) : null;
-        const isF = cell && cell.raw && cell.raw[0] === '=';
-        const text = cell ? (showF && isF ? cell.raw : fmtCell(v, cell.dp)) : '';
-        const pc = precAt(c, r);
-        const cls = ['xc', cell ? 'x-' + (cell.cls || 'plain') : '', isF ? 'x-f' : '', typeof v === 'number' && !(showF && isF) ? 'x-num' : '', v && v.err ? 'x-err' : '', a === sel ? 'x-sel' : '', cell && cell.edited ? 'x-edited' : '', showF && isF ? 'x-ftext' : ''].join(' ');
-        tds.push(html`<td key=${a} class=${cls} style=${pc ? { boxShadow: `inset 0 0 0 2px ${pc.color}`, background: pc.color + '22' } : null} onMouseDown=${() => setSel(a)} onDblClick=${() => barRef.current && barRef.current.focus()} title=${cell && isF ? cell.raw : ''}>${text}</td>`);
-      }
-      rows.push(html`<tr key=${r} class=${hidden && hidden.has(r) ? 'xrow-hidden' : ''}><th class="xr">${r + 1}</th>${tds}</tr>`);
-    }
-    const selCell = cells[sel];
-    const exportName = (lesson.id || 'sheet') + '.csv';
-    const zoomUI = html`<span class="xzoom" title="Zoom the sheet (Ctrl/⌘ + scroll)">
-      <button class="zbtn" aria-label="Zoom out" disabled=${zoom <= ZOOMS[0]} onClick=${() => setZoom(-1)}><i>−</i></button>
-      <button class="xzoom-v mono" title="Reset to 100%" onClick=${() => setZoom(0)}>${Math.round(zoom * 100)}%</button>
-      <button class="zbtn" aria-label="Zoom in" disabled=${zoom >= ZOOMS[ZOOMS.length - 1]} onClick=${() => setZoom(1)}><i>＋</i></button></span>`;
-    return html`<div class=${'sheet-view ' + (compact ? 'sheet-compact ' : '') + (simple ? 'sheet-simple ' : '') + (clean ? 'sheet-clean' : '')}>
-      ${clean ? html`<div class="sheet-tools sheet-tools-clean">${lead}<span class="grow"></span>${zoomUI}</div>` : null}
-      <div class="sheet-tools" hidden=${!!clean}>
-        ${lead ? html`<span class="sheet-lead">${lead}</span><span class="grow"></span>` : null}
-        <${Seg} value=${showF ? 'f' : 'v'} options=${[['v', '123 Values'], ['f', 'ƒx Formulas']]} onChange=${(v) => setShowF(v === 'f')} />
-        ${simple ? null : html`<button class="btn" onClick=${async () => say((await copyText(sheetToCSV(sheet, false))) ? 'Values copied as CSV' : 'Copy failed')}>⧉ Copy Table / CSV</button>`}
-        <button class="btn" title="Tab-separated formulas — paste into cell A1 of a blank Excel sheet and it recalculates live" onClick=${async () => say((await copyText(sheetToCSV(sheet, true))) ? 'Formulas copied — paste into Excel A1' : 'Copy failed')}>⧉ Copy for Excel</button>
-        ${simple ? null : html`<button class="btn" onClick=${() => download(exportName, sheetToCSV(sheet, false), 'text/csv')}>⬇ CSV</button>`}
-        <button class="btn" disabled=${!Object.keys(edits).length} onClick=${() => setEdits({})}>↺ Reset edits</button>
-        ${zoomUI}
-        <span class="sheet-legend"><i class="lg-in"></i>input (editable) <i class="lg-f"></i>formula <i class="lg-ed"></i>edited</span>
-      </div>
-      <div class="fbar" hidden=${!!clean}>
-        <span class="fbar-addr mono">${sel}</span><span class="fbar-fx">ƒx</span>
-        <input ref=${barRef} class="fbar-in mono" value=${bar} spellcheck="false"
-          onChange=${(e) => setBar(e.target.value)}
-          onKeyDown=${(e) => { e.stopPropagation(); if (e.key === 'Enter') { commit(sel, bar); move(0, 1); gridRef.current.focus(); e.preventDefault(); } if (e.key === 'Escape') { setBar(selCell ? selCell.raw : ''); gridRef.current.focus(); } }}
-          onBlur=${() => { if (bar !== (selCell ? selCell.raw : '')) commit(sel, bar); }} />
-        <span class="fbar-val mono">= ${selCell && !selHidden ? fmtCell(ev.value(sel), 10) : ''}</span>
-      </div>
-      <div class="xgrid-wrap" ref=${gridRef} tabindex="0" onKeyDown=${onKey}>
-        <table class="xgrid" style=${{ fontSize: `calc(var(--xfs, .95rem) * ${zoom})`, width: `calc(${widths.reduce((a, b) => a + b, 0)}ch + 3.2em)` }}><colgroup><col style=${{ width: '3.2em' }} />${widths.map((w, i) => html`<col key=${i} style=${{ width: w + 'ch' }} />`)}</colgroup>
-          <thead><tr><th class="xcorner"></th>${widths.map((_, c) => html`<th key=${c} class=${'xh ' + (c === selP.c ? 'xh-on' : '')}>${idxToCol(c)}</th>`)}</tr></thead>
-          <tbody>${rows}</tbody></table>
-      </div>
-      ${base.notes && base.notes.length && !simple ? html`<div class="sheet-notes">${base.notes.map((n, i) => html`<div key=${i}>• ${n}</div>`)}</div>` : null}
-      <div class="sheet-help muted" hidden=${!!(compact || simple)}>Click a cell to see its formula (referenced cells light up, Excel-style). Edit yellow input cells — every dependent row recalculates instantly. Keys: arrows move · Enter edits · Delete clears.</div>
-      ${toast}
-    </div>`;
+    const sheetName = (name || lesson.short || lesson.title || 'Sheet1').replace(/[\\/?*:[\]]/g, ' ').slice(0, 28);
+    const sheets = useMemo(() => [{ key: 'main', name: sheetName, base, hidden }, ...(extraSheets || [])], [base, hidden, sheetName, extraSheets]);
+    const file = (lesson.title || 'Workbook').replace(/[^\w\s-]+/g, '').trim().replace(/\s+/g, '-');
+    return html`<${NM.Excel} sheets=${sheets} fileName=${file} simple=${simple || clean} lead=${lead} storageKey=${storageKey} className=${className || ''} />`;
   }
 
   // =====================================================================
@@ -285,7 +181,7 @@
       <div class="wb-top">
         <div class="presets">${topics.map((t) => { const on = !p.topics || !p.topics.length || p.topics.includes(t); return html`<button key=${t} class=${'chip ' + (on ? 'chip-on' : '')} onClick=${() => { const cur = p.topics && p.topics.length ? p.topics : topics; const nx = cur.includes(t) ? cur.filter((x) => x !== t) : [...cur, t]; set({ topics: nx.length ? nx : topics }); setIdx(0); }}>${t}</button>`; })}</div>
         <div class="flex gap-2 items-center flex-wrap">
-          <${Seg} value=${view} options=${[['drill', 'Drill (one at a time)'], ['set', 'Exam set (board view)']]} onChange=${setView} />
+          <${Seg} value=${view} options=${[['drill', 'Drill (one at a time)'], ['set', 'Exam set (board view)'], ['sheet', 'Worksheet']]} onChange=${setView} />
           <button class="btn" onClick=${() => { set({ seed: Math.floor(Math.random() * 99999) }); setIdx(0); }}>🎲 New problem set</button>
           <span class="mono muted">seed ${p.seed}</span>
           <${Stat} label="Score" value=${score.ok + ' / ' + score.n} tone=${score.n && score.ok / score.n >= 0.8 ? 'good' : ''} />
@@ -308,7 +204,10 @@
           <ol class="wb-steps">${pr.steps.slice(0, s.k).map((st, i) => html`<li key=${i} class=${i === s.k - 1 ? 'wb-new' : ''}>${typeof st === 'string' ? html`<${Tex} tex=${st} block />` : st}</li>`)}</ol>
           ${s.k >= pr.steps.length ? html`<div class="wb-ans">Answer: <b class="mono">${NM.fmt(pr.answer, 6)} ${pr.unit || ''}</b></div>` : null}
         <//>
-      </div>` : html`<div class="wb-set">${probs.map((q, i) => html`<${WbCard} key=${p.seed + '-' + i} i=${i} q=${q} />`)}</div>`}
+      </div>` : view === 'sheet' ? html`<div class="wb-xl"><div class="wb-xl-q"><span class="chip chip-on">${pr.g.topic}</span> <b>Problem ${idx + 1}:</b> ${typeof pr.q === 'string' ? html`<${Tex} tex=${pr.q} />` : pr.q}
+          <span class="grow"></span><button class="btn" disabled=${idx === 0} onClick=${() => setIdx(idx - 1)}>◀ Prev</button><button class="btn" disabled=${idx >= probs.length - 1} onClick=${() => setIdx(idx + 1)}>Next ▶</button></div>
+        <${NM.Excel} storageKey=${'review:' + title} fileName=${title.replace(/[^\w]+/g, '-') + '-Worksheet'} blankName="Scratch" /></div>`
+      : html`<div class="wb-set">${probs.map((q, i) => html`<${WbCard} key=${p.seed + '-' + i} i=${i} q=${q} />`)}</div>`}
     </div>`;
   }
   function WbCard({ i, q }) {
@@ -320,7 +219,7 @@
   // sheet + python for a workbench lesson
   function workbenchSheet(gens, p, title) {
     const S = new NM.Sheet.SheetBuilder(); S.title_('A1', title + ' — problem set (seed ' + p.seed + ')');
-    S.note('Each block recomputes its answer from the yellow given values — change a given and the answer updates, just like an exam answer key built in Excel.');
+    S.note('Each block recomputes its answer from the orange input (given) values — change a given and the answer updates, just like an exam answer key built in Excel.');
     let r = 2; makeSet(gens, p.topics, p.seed, p.count).forEach((pr, i) => { S.at(0, r, `#${i + 1}  ${pr.g.topic}: ${pr.label || ''}`, { cls: 'hdr' }); r = pr.excel(S, r + 1) + 1; });
     return S.build();
   }

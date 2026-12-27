@@ -34,8 +34,9 @@
     const init = useMemo(() => parseHash(), []);
     const [route, setRoute] = useState(() => (init ? { wk: init.wk, slide: init.slide, page: init.page } : { wk: 0, slide: 0, page: 'landing' }));
     const projector = false;
-    const [theme, setTheme] = useState((init && init.t) || saved.theme || 'light');
+    const [theme, setTheme] = useState((init && init.t) || saved.theme || 'dark');
     const [paramsMap, setParamsMap] = useState({});
+    const [xlOpen, setXlOpen] = useState(false);
     const py = NM.usePy();
 
     const week = weeks.find((w) => w.week === route.wk);
@@ -75,6 +76,7 @@
         const t = e.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
         if (e.metaKey || e.ctrlKey || e.altKey || NM.drawerOpen) return;
         if (t && t.classList && t.classList.contains('xgrid-wrap')) return; // the spreadsheet uses arrow keys itself
+        if (xlOpen || NM.xlMax || (t && t.closest && t.closest('.xl'))) return;
         const k = e.key;
         if (k === 'ArrowRight' || k === 'PageDown') { e.preventDefault(); if (!(NM.build && NM.build.next())) next(); }
         else if (k === 'ArrowLeft' || k === 'PageUp') { e.preventDefault(); if (!(NM.build && NM.build.prev())) prev(); }
@@ -83,7 +85,7 @@
         else if (k === 'h' || k === 'H' || k === 'Escape') go(0, 0);
       };
       window.addEventListener('keydown', onKey); return () => window.removeEventListener('keydown', onKey);
-    }, [route, deck]);
+    }, [route, deck, xlOpen]);
 
     const topicSlides = slide && slide.type === 'topic' ? deck.map((s, i) => [s, i]).filter(([s]) => s.type === 'topic' && s.li === slide.li) : [];
     const c = les ? NM.content[les.id] : null;
@@ -110,10 +112,14 @@
           ${slide && slide.type === 'topic' ? html`<span class="sep">›</span><span class="cur">${NM.STAGES[slide.stage]}</span>` : null}
         </nav>
         <span class="grow"></span>
+        <div class="bar-nav">
         <span class=${'pydot pydot-' + py.status} title=${'Python: ' + (py.msg || py.status)}></span>
+        <button class="btn btn-ghost xl-open-btn" onClick=${() => setXlOpen(true)} title="Open your own Excel workbook (saved in this browser)"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v16H4zM4 10h16M4 15h16M10 4v16" /></svg>Excel</button>
         <button class="btn btn-ghost theme-btn" onClick=${() => setTheme(theme === 'dark' ? 'light' : 'dark')} title="Switch light / dark (T)">${theme === 'dark' ? html`<i>☀</i>Light` : html`<i>☾</i>Dark`}</button>
+        </div>
       </header>
       <main class="stage"><${Boundary} k=${route.wk + ':' + route.slide}><div key=${route.wk + ':' + route.slide} class="slide-in">${body}</div><//></main>
+      ${xlOpen ? html`<div class="xl-overlay" onMouseDown=${(e) => { if (e.target === e.currentTarget) setXlOpen(false); }}><${NM.Excel} storageKey="scratch" fileName="My-Workbook" onClose=${() => setXlOpen(false)} /></div>` : null}
       ${week ? html`<footer class="slidebar">
         <button class="btn btn-ghost" onClick=${prev}>← Previous</button>
         <div class="slidebar-mid">

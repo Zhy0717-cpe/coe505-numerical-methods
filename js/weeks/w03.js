@@ -130,7 +130,7 @@
     }
     S.stopAt({ fixedpoint: 5, newton: 6, secant: 7 }[p.method] ?? 6, h0 + 1, h0 + n);
     S.note('Excel tip: Goal Seek (Data ▸ What-If Analysis) solves f(x)=0 for a single cell; Solver handles systems. This sheet shows the iteration explicitly.');
-    S.note('Edit x₀ (yellow) to explore divergence and convergence live.');
+    S.note('Edit x₀ (orange input cell) to explore divergence and convergence live.');
     return S.build();
   }
   function openPy(p) {

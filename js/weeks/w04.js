@@ -180,7 +180,7 @@ print("residual ||Ax - b|| =", np.linalg.norm(A @ x - b))
       else { let sum = ''; for (let j = i + 1; j < n; j++) sum += `-${addr(1 + j, prev + i)}*B${r + j + 1}`; fml = `=(${addr(1 + n, prev + i)}${sum})/${addr(1 + i, prev + i)}`; }
       S.at(0, rowX, 'x' + (i + 1), { cls: 'label' }); S.at(1, rowX, fml, { cls: 'out' });
     }
-    S.note('Yellow cells are the original augmented matrix. Pivot row choices were made for the current numbers; if you edit A so a different row should be the pivot, re-pick the preset or edit A in the Animation view.');
+    S.note('The orange input cells are the original augmented matrix. Pivot row choices were made for the current numbers; if you edit A so a different row should be the pivot, re-pick the preset or edit A in the Animation view.');
     S.note(p.jordan ? 'Gauss–Jordan: the last block is [I | x], so x is read directly from the right column.' : 'Back substitution starts from the last row of the upper-triangular block.');
     return S.build();
   }
